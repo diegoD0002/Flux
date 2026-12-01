@@ -1,0 +1,6458 @@
+<!DOCTYPE html>
+<html>
+<lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flux</title>
+
+    <style type="text/css" media="all">
+  /* ==========================================================================
+   RESET Y CONFIGURACIÓN BASE
+   ========================================================================== */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  /* Mantiene los gestos desactivados para evitar scroll táctil accidental */
+  touch-action: none; 
+}
+
+ body {
+  width: 100%;
+  height: 100%;
+  background-color: #000;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* ==========================================================================
+   CANVAS / ÁREA DE JUEGO (Mantiene proporción 16:9 o responsivo total)
+   ========================================================================== */
+canvas {
+  max-width: 100vw;
+  max-height: 100vh;
+
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+      
+</style>
+
+
+</head>
+
+<body>
+
+<script>
+
+  function toggleFullscreen(element = document.documentElement) {
+  if (!document.fullscreenElement) {
+    // Enter fullscreen
+    element.requestFullscreen().catch((err) => {
+      console.error(`Error attempting to enable fullscreen: ${err.message}`);
+    });
+  } else {
+    // Exit fullscreen
+    if (document.exitFullscreen) {
+  //    document.exitFullscreen();
+    }
+  }
+}
+
+function simularTecla(tecla, tipoEvento) {
+    window.dispatchEvent(new KeyboardEvent(tipoEvento, {
+        key: tecla,
+        code: tecla,
+        bubbles: true
+    }));
+}
+
+  
+  window.addEventListener('keydown', (evento) => {
+    if (evento.repeat) return; 
+    
+
+    if (evento.key === 'ArrowRight') {
+        CONTROLES.derecha = true;
+    }
+    if (evento.key === 'ArrowLeft') {
+        CONTROLES.izquierda = true;
+    }
+    if (evento.code === 'ArrowUp') {
+      CONTROLES.cambiaFormaArriba = true
+    }
+    if (evento.code === 'ArrowDown') {
+      CONTROLES.cambiaFormaAbajo = true
+    }
+    if (event.code === 'KeyZ') {
+      CONTROLES.salto = true
+    }
+    if (evento.code === 'KeyX') {      
+      CONTROLES.accion = true
+    }
+    if (evento.code === 'KeyP') {      
+      teclaPPres()
+    }
+});
+
+window.addEventListener('keyup', (evento) => {
+    if (evento.key === 'ArrowRight') {
+        CONTROLES.derecha = false;
+    }
+  if (evento.key === 'ArrowLeft') {
+        CONTROLES.izquierda = false;
+    }
+  if (evento.code === 'ArrowUp') {
+      CONTROLES.cambiaFormaArriba = false
+    }
+  if (evento.code === 'ArrowDown') {
+      CONTROLES.cambiaFormaAbajo = false
+    }
+  if (evento.code === 'KeyZ') {
+      CONTROLES.salto = false
+    }
+  
+  if (evento.code === 'KeyX') {
+      CONTROLES.accion = false
+    }
+});
+   
+</script>
+  
+
+  
+  
+
+
+
+
+
+
+  
+
+  
+  
+  
+  
+
+  
+  
+
+  
+  
+
+
+
+
+
+
+    
+    
+
+  
+<script>
+
+const entreRango = (a, b, c) => (a <= b && b <= c) || (a >= b && b >= c);
+
+
+
+
+distCuadrada = (x1, y1, x2, y2, u) => (x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2) <= u*u;
+
+
+function distCuadrad(origenX, origenY, objetivoX, objetivoY) {
+  const dx = objetivoX - origenX;
+  const dy = objetivoY - origenY;
+  const distCuadrada = (dx * dx) + (dy * dy);
+  
+  
+  return distCuadrada <= 30000;
+}
+
+function Atan2Polinomial(dy, dx) {
+  if (dx === 0 && dy === 0) return 0;
+
+  
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  const a = Math.min(absX, absY) / Math.max(absX, absY);
+  const s = a * a;
+
+  
+  let r = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * a + a;
+
+  if (absY > absX) r = 1.57079632679 - r; 
+  if (dx < 0) r = 3.14159265359 - r;       
+  if (dy < 0) r = -r;
+
+  return r; 
+}
+
+function mirarHacia(origenX, origenY, objetivoX, objetivoY) {
+  
+  
+  return Atan2Polinomial(objetivoY - origenY, objetivoX - origenX);
+}
+
+
+    
+    
+    radAgra = (rad) => rad * 180 / Math.PI
+    
+    
+    
+    
+graArad = (gra) => gra * Math.PI / 180
+
+
+limitMinMax = (valor, min, max) => valor < min ? min : (valor > max ? max : valor)
+
+
+
+  rMinMax = (min, max) => Math.random() * (max - min) + min
+  
+
+    
+    
+      
+    
+    
+    
+  
+  
+
+
+function lerp(inicio, final, t) {
+        return (1 - t) * inicio + t * final;
+    }
+
+
+function guardarLocalStorage() {
+    const datos = {
+nivelesPasados: nivelesActivos,
+muertes:contadorMuertes
+    };
+    localStorage.setItem('FluxDdGames', JSON.stringify(datos));
+    
+}
+
+function cargarLocalStorage() {
+    const guardado = localStorage.getItem('FluxDdGames');
+    if (guardado) {
+        const datos = JSON.parse(guardado);
+        contadorMuertes = datos.muertes
+        nivelesActivos = datos.nivelesPasados
+        
+    }
+}
+
+
+
+const VERTEX_SHADER = `
+attribute vec2 a_position;   // 0..1 (esquina del quad)
+attribute vec2 a_scale;      // tamaño del sprite EN PÍXELES (ej. 32,32)
+attribute vec2 a_offset;     // posición del anclaje en el mundo (píxeles)
+attribute vec2 a_uv;         // UV local del quad (0..1), por vértice
+attribute vec4 a_uvRect;     // región del atlas (u0,v0,u1,v1), por instancia
+attribute vec3 a_color;      // tinte por instancia
+attribute float a_flash;     // flash por instancia (0..1)
+
+uniform vec2 u_resolution;   // canvasAncho, canvasAlto (lógicos)
+uniform vec2 u_camara;       // posición de la cámara en píxeles de mundo
+
+varying vec2 v_uv;
+varying vec3 v_color;
+varying float v_flash;
+
+void main() {
+  // 1. posición local relativa al anclaje, en píxeles
+  vec2 local = (a_position) * a_scale;
+
+  // 2. posición en el mundo (anclaje en a_offset)
+  vec2 mundo = local + a_offset;
+
+  // 3. scroll de cámara
+  vec2 pantalla = mundo + u_camara;
+
+  // 4. píxeles -> clip space
+  vec2 clip = pantalla / u_resolution * 2.0 - 1.0;
+  clip.y = -clip.y;                       // Y hacia abajo
+
+  gl_Position = vec4(clip, 0.0, 1.0);
+
+  // UV local -> región del atlas
+  v_uv = mix(a_uvRect.xy, a_uvRect.zw, a_uv);
+
+  v_color = a_color;
+  v_flash = a_flash;
+}
+`
+
+
+const FRAGMENT_SHADER = `
+
+precision mediump float;
+uniform sampler2D u_textura;
+varying float v_flash;     // 0.0 = normal, 1.0 = blanco
+varying vec2 v_uv;
+varying vec3 v_color;
+
+void main() {
+  vec4 tex = texture2D(u_textura, v_uv);
+  vec3 color = tex.rgb * v_color;
+  // mezclar hacia blanco según u_flash
+  gl_FragColor = vec4(mix(color, vec3(1.0), v_flash), tex.a);
+}
+
+`
+
+function crearTextura(gl, url) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+
+  
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA,
+    gl.UNSIGNED_BYTE, new Uint8Array([255, 0, 255, 255]));
+
+  
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  
+  const img = new Image();
+  img.onload = () => {
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);   
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
+      gl.UNSIGNED_BYTE, img);
+    
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    tex._lista = true;                                
+  };
+  img.onerror = () => 
+  img.src = url;
+  return tex;
+}
+
+DEBUG_ENGINE = {
+  ancho: 0,
+  alto: 0
+}
+
+function Engine(contenedor, ancho, alto) {
+  
+
+  
+let noF = () => {};
+
+    
+    let proxy = {
+        get(target, key) {
+            
+         
+         
+            
+            if (key == '_proxy') return true;
+            return noF;
+        }
+    };
+
+let necesitaAjustar = false;
+  let canvas = document.createElement('canvas');
+  let canvasAncho = ancho;
+  let canvasAlto = alto;
+  let webGL = null
+let contexto2D = new Proxy({}, proxy);
+    
+        
+
+
+
+  
+ webGL = canvas.getContext('webgl_');
+  
+if (!webGL) { 
+
+  contexto2D = canvas.getContext('2d');
+}
+let ANGLEext, vertexShader, fragmentShader, programa, h, vertsBase, indices,
+  buffer, indexBuffer, posLoc, TotalSprites, offsets, scale, colors, vbOffset,vbScale,vbColor
+  ,vels, texturas, texLoc,colorLoc, camaraLoc,uvRects, centros;
+
+  
+if (webGL) {
+ 
+  webGL.clearColor(2/255, 6/255, 31/255, 1);
+  
+  webGL.enable(webGL.BLEND);
+  webGL.blendFunc(webGL.SRC_ALPHA, webGL.ONE_MINUS_SRC_ALPHA);
+
+  
+   ANGLEext = webGL.getExtension('ANGLE_instanced_arrays');
+  if (!ANGLEext) {
+    throw new Error('ANGLE_instanced_arrays no soportada');
+  }
+
+  
+
+const assets = {
+
+  atlasUI:            './Assets/AtlasUI.png',
+  jugador0:            './Assets/JugadorSpriteShet.png',
+  jugador1:            './Assets/JugadorLiquidoAtlas.png',
+  jugador2:            './Assets/JugadorGaseosoAtlas.png',
+  tileBase:           './Assets/TileBase.png',
+  TileSet:            './Assets/TileSet.png',
+  tileRompible:       './Assets/TileRompible.png',
+  tileGrietas:        './Assets/TileGrietas.png',
+  tileRejillas:       './Assets/TileRejillas.png',
+  cierra:             './Assets/cierra.png',
+  particula:          './Assets/particula.png',
+  muerteVFX:          './Assets/MuerteVFX.png',
+
+  accionVfx:          './Assets/dash_vFx.png',
+  jugadorProyectil:   './Assets/jugadorProyectil.png',
+
+  enemigoSolido:      './Assets/enemigoSolido.png',
+  enemigoLiquido:     './Assets/enemigoLiquido.png',
+
+  objetos:            './Assets/Objetos.png',
+};
+
+
+  const texturas = {};
+
+for (const [key, url] of Object.entries(assets)) {
+  texturas[key] = crearTextura(webGL, url);
+}
+  
+   
+  
+  function crearShader(tipo, fuente) {
+    const shader = webGL.createShader(tipo);
+    webGL.shaderSource(shader, fuente);
+    webGL.compileShader(shader);
+    if (!webGL.getShaderParameter(shader, webGL.COMPILE_STATUS)) {
+      throw new Error('Shader: ' + webGL.getShaderInfoLog(shader));
+    }
+    return shader;
+  }
+
+   vertexShader   = crearShader(webGL.VERTEX_SHADER,   VERTEX_SHADER);
+   fragmentShader = crearShader(webGL.FRAGMENT_SHADER, FRAGMENT_SHADER);
+
+   programa = webGL.createProgram();
+  webGL.attachShader(programa, vertexShader);
+  webGL.attachShader(programa, fragmentShader);
+  webGL.linkProgram(programa);
+  if (!webGL.getProgramParameter(programa, webGL.LINK_STATUS)) {
+    throw new Error('Link: ' + webGL.getProgramInfoLog(programa));
+  }
+  webGL.useProgram(programa);
+
+  
+   webGLResolucionLocal = webGL.getUniformLocation(programa, 'u_resolution');
+  webGL.uniform2f(webGLResolucionLocal, canvasAncho, canvasAlto);
+
+   texLoc = webGL.getUniformLocation(programa, 'u_textura');
+  webGL.uniform1i(texLoc, 0);   
+
+  
+   h = 2;
+   vertsBase = new Float32Array([
+    0,0,
+     h, 0,
+     h,  h,
+    0,  h,
+  ]);
+   uvsQuad = new Float32Array([
+    0, 1,  1, 1,  1, 0,  0, 0,
+  ]);
+   indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+
+   vbBase = webGL.createBuffer();
+  webGL.bindBuffer(webGL.ARRAY_BUFFER, vbBase);
+  webGL.bufferData(webGL.ARRAY_BUFFER, vertsBase, webGL.STATIC_DRAW);
+
+   vbUVQuad = webGL.createBuffer();
+  webGL.bindBuffer(webGL.ARRAY_BUFFER, vbUVQuad);
+  webGL.bufferData(webGL.ARRAY_BUFFER, uvsQuad, webGL.STATIC_DRAW);
+
+   ib = webGL.createBuffer();
+  webGL.bindBuffer(webGL.ELEMENT_ARRAY_BUFFER, ib);
+  webGL.bufferData(webGL.ELEMENT_ARRAY_BUFFER, indices, webGL.STATIC_DRAW);
+
+  
+   posLoc = webGL.getAttribLocation(programa, 'a_position');
+  webGL.enableVertexAttribArray(posLoc);
+  webGL.bindBuffer(webGL.ARRAY_BUFFER, vbBase);
+  webGL.vertexAttribPointer(posLoc, 2, webGL.FLOAT, false, 0, 0);
+
+   uvLoc = webGL.getAttribLocation(programa, 'a_uv');
+  webGL.enableVertexAttribArray(uvLoc);
+  webGL.bindBuffer(webGL.ARRAY_BUFFER, vbUVQuad);
+  webGL.vertexAttribPointer(uvLoc, 2, webGL.FLOAT, false, 0, 0);
+
+  
+   TotalSprites = 2000;
+   offsets = new Float32Array(TotalSprites * 2);
+   
+   scales  = new Float32Array(TotalSprites * 2);
+   color  = new Float32Array(TotalSprites * 3);
+   uvRects = new Float32Array(TotalSprites * 4);
+
+  for (let i = 0; i < TotalSprites; i++) {
+  color[i*3+0] = 1;
+  color[i*3+1] = 1;
+  color[i*3+2] = 1;
+}
+  
+  for (let i = 0; i < 0; i++) {
+    offsets[i*2+0] = Math.random() * canvasAncho;
+    offsets[i*2+1] = Math.random() * canvasAlto;
+    scales[i*2+0]  = 0;
+    scales[i*2+1]  = 0;
+
+centros[i*2+0]  = 0;   
+    centros[i*2+1]  = 0;
+    
+    uvRects[i*4+0] = 0; uvRects[i*4+1] = 0;
+    uvRects[i*4+2] = 1; uvRects[i*4+3] = 1;
+  }
+
+  
+   vbOffset = webGL.createBuffer();
+  webGL.bindBuffer(webGL.ARRAY_BUFFER, vbOffset);
+  webGL.bufferData(webGL.ARRAY_BUFFER, offsets, webGL.DYNAMIC_DRAW);
+   offLoc = webGL.getAttribLocation(programa, 'a_offset');
+  webGL.enableVertexAttribArray(offLoc);
+  webGL.vertexAttribPointer(offLoc, 2, webGL.FLOAT, false, 0, 0);
+  ANGLEext.vertexAttribDivisorANGLE(offLoc, 1);
+
+  
+   vbScale = webGL.createBuffer();
+  webGL.bindBuffer(webGL.ARRAY_BUFFER, vbScale);
+  webGL.bufferData(webGL.ARRAY_BUFFER, scales, webGL.DYNAMIC_DRAW);
+   scaleLoc = webGL.getAttribLocation(programa, 'a_scale');
+  webGL.enableVertexAttribArray(scaleLoc);
+  webGL.vertexAttribPointer(scaleLoc, 2, webGL.FLOAT, false, 0, 0);
+  ANGLEext.vertexAttribDivisorANGLE(scaleLoc, 1);   
+
+  
+   vbColor = webGL.createBuffer();
+  webGL.bindBuffer(webGL.ARRAY_BUFFER, vbColor);
+  webGL.bufferData(webGL.ARRAY_BUFFER, color, webGL.DYNAMIC_DRAW);
+   colorLoc = webGL.getAttribLocation(programa, 'a_color');
+  webGL.enableVertexAttribArray(colorLoc);
+  webGL.vertexAttribPointer(colorLoc, 3, webGL.FLOAT, false, 0, 0);
+  ANGLEext.vertexAttribDivisorANGLE(colorLoc, 1);   
+  
+  
+   vbUVRect = webGL.createBuffer();
+  webGL.bindBuffer(webGL.ARRAY_BUFFER, vbUVRect);
+  webGL.bufferData(webGL.ARRAY_BUFFER, uvRects, webGL.DYNAMIC_DRAW);
+   uvRectLoc = webGL.getAttribLocation(programa, 'a_uvRect');
+  webGL.enableVertexAttribArray(uvRectLoc);
+  webGL.vertexAttribPointer(uvRectLoc, 4, webGL.FLOAT, false, 0, 0);
+  ANGLEext.vertexAttribDivisorANGLE(uvRectLoc, 1);
+
+  
+  webGL.activeTexture(webGL.TEXTURE0);
+  webGL.bindTexture(webGL.TEXTURE_2D, texturas.jugador);
+
+  
+  
+   camaraLoc = webGL.getUniformLocation(programa, 'u_camara');
+
+}
+
+
+
+  
+  const DT_FIJO = 1 / 60;
+  const MAX_FRAME = 0.25;
+  let acumulador = 0;
+  let tiempoAnterior = 0;
+  let primeraVez = true;
+  let escalaTiempo = 1;  
+  let corriendo = false;
+
+let _cyclo = () => {
+    
+  };
+
+  let _render = (alfa) => {
+    
+  };
+  
+  
+  let ultimoTiempoFps = 0;
+  let fps = 0;
+  let contadorFotogramas = 0;
+
+
+
+  const ajustarP = () => {
+  
+  const nuevoAlto = Math.round(canvasAncho * window.innerHeight / window.innerWidth);
+
+  
+  if (canvas.width !== canvasAncho || canvas.height !== nuevoAlto) {
+    canvas.width  = canvasAncho;
+    canvas.height = nuevoAlto;
+
+    
+    
+    if (contexto2D) {
+      contexto2D.imageSmoothingEnabled = false;
+    }
+  }
+
+  
+  canvas.style.width  = window.innerWidth  + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+
+    DEBUG_ENGINE.ancho = canvas.width
+DEBUG_ENGINE.alto = canvas.height
+    
+  if (webGL) {
+    webGL.viewport(0, 0, canvas.width, canvas.height);
+    if (programa) webGL.useProgram(programa);
+    if (webGLResolucionLocal) {
+      webGL.uniform2f(webGLResolucionLocal, canvas.width, canvas.height);
+    }
+  }
+};
+
+  
+
+  function ajustar() {
+  const scaleX = Math.floor(window.innerWidth  / canvasAncho);
+  const scaleY = Math.floor(window.innerHeight / canvasAlto);
+  const scale  = Math.max(1, Math.min(scaleX, scaleY));
+
+  
+  canvas.width  = Math.floor(window.innerWidth  / scale);
+  canvas.height = Math.floor(window.innerHeight / scale);
+  
+  
+  canvas.style.width  = `${canvas.width  * scale}px`;
+  canvas.style.height = `${canvas.height * scale}px`;
+
+ 
+ 
+
+DEBUG_ENGINE.ancho = canvas.width
+DEBUG_ENGINE.alto = canvas.height
+DEBUG_ENGINE.scale = scaleY
+    
+  if (contexto2D) {
+      contexto2D.imageSmoothingEnabled = false;
+    }
+ if (webGL) {
+    webGL.viewport(0, 0, canvas.width, canvas.height);
+    if (programa) webGL.useProgram(programa);
+    if (webGLResolucionLocal) {
+      webGL.uniform2f(webGLResolucionLocal, canvas.width, canvas.height);
+    }
+  }
+  
+}
+    
+
+
+
+  
+
+  
+  contenedor.appendChild(canvas);
+
+if(!contenedor && !canvas) return
+  
+  
+  window.addEventListener('resize', () => { necesitaAjustar = true; });
+window.addEventListener('orientationchange', () => { necesitaAjustar = true; });
+  
+
+  ajustar();  
+if(webGL) {
+  
+
+ vels = new Float32Array(TotalSprites * 2);
+for (let i = 0; i < TotalSprites; i++) {
+  vels[i*2+0] = (Math.random() - 0.5) * 4;
+  vels[i*2+1] = (Math.random() - 0.5) * 4;
+}
+}
+  
+const BATCH = 1; 
+
+  
+  
+  const _bucle = (ms) => {
+    if (!corriendo) return;
+
+    const ahora = ms / 1000;
+
+    if (primeraVez) {
+      ultimoTiempoFps = ahora;
+      tiempoAnterior = ahora;
+      primeraVez = false;
+    }
+
+    let ft = Math.min(ahora - tiempoAnterior, MAX_FRAME);
+    tiempoAnterior = ahora;
+    acumulador += ft * escalaTiempo;
+
+    
+   
+   
+    while (acumulador >= DT_FIJO) {
+      _cyclo();
+      
+      acumulador -= DT_FIJO;
+   
+
+    }
+
+    
+    contadorFotogramas++;
+    if ((ahora - ultimoTiempoFps) >= 1.0) {
+      fps = contadorFotogramas;
+      contadorFotogramas = 0;
+      ultimoTiempoFps = ahora;
+    }
+
+    
+
+if (necesitaAjustar) {
+    ajustar();
+    necesitaAjustar = false;
+  }
+    
+    contexto2D.clearRect(0, 0, canvas.width, canvas.height);
+  
+    const alfa = acumulador / DT_FIJO;
+    _render(alfa);
+    requestAnimationFrame(_bucle);
+  };
+
+
+
+  const EngineIniciar = (cyclo,render) => {
+
+if(cyclo) _cyclo = cyclo
+if(render) _render = render
+    
+    if (corriendo) return;
+    corriendo = true;
+    requestAnimationFrame(_bucle);
+  };
+
+  const detener = () => {
+    corriendo = false;
+  };
+
+  
+  
+  const api = {
+    EngineIniciar,
+    detener,
+    canvas,
+    contexto2D,
+    webGL,offsets,uvRects,
+    setTotalSprites: (total) => TotalSprites= total,
+    getFps: () => fps,
+    DT_FIJO,
+    setEscalaTiempo: (val) => { escalaTiempo = val; }
+  };
+
+  if(!api) return
+
+    
+  
+Object.assign(window,api)
+
+  
+  
+  
+  
+  return api;
+}
+
+
+
+        let audioCtx = null;
+      
+  
+  
+  
+  
+
+const SONIDO_SALTO = [0, 200, 500, .4, 0.8];
+const SONIDO_SALTO_GASEOSO = [1, 200, 500, 1, 0.8];
+const SONIDO_ATENCION = [0, 500, 300, .4, 0.8];
+const SONIDO_MUERTE = [0, 100, 10, .8, 0.8];
+const SONIDO_ACCION_SOLIDO= [1, 1000, 900, 1, 0.8];
+const SONIDO_PARED_ROTA= [1, 1000, 1000, .4, 0.8];
+
+
+     function iniciarAudio() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
+        }
+      }
+
+
+
+
+
+
+
+
+
+const repSonido = s => {
+  if (!audioCtx) return;
+  if (audioCtx.state === 'suspended') {
+  audioCtx.resume();
+}
+  const t = audioCtx.currentTime,
+        [esRuido, f1, f2, dur, vol] = s,
+        g = audioCtx.createGain();
+
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.01, t + dur);
+  g.connect(audioCtx.destination);
+
+  if (esRuido) {
+    const sr = audioCtx.sampleRate,
+          b = audioCtx.createBuffer(1, sr * dur, sr),
+          d = b.getChannelData(0),
+          r = audioCtx.createBufferSource(),
+          f = audioCtx.createBiquadFilter();
+
+    for (let i = 0; i < sr * dur; i++) d[i] = Math.random() * 2 - 1;
+    r.buffer = b;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(f1, t);
+    f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+
+    r.connect(f);
+    f.connect(g);
+    r.start(t);
+    r.stop(t + dur);
+  } else {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f1, t);
+    osc.frequency.exponentialRampToValueAtTime(f2, t + dur);
+
+    osc.connect(g);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+};
+
+
+
+
+
+
+
+
+
+
+const ESCENAS = {}
+let escenaActual = null
+let cambiandoEscena = false;
+
+function crearEscena(nombre,datos = {}) {
+   ESCENAS[nombre] = datos
+}
+
+async function cambiarEscena(nombre) {
+if (cambiandoEscena) return;
+  cambiandoEscena= true
+  
+  if(ESCENAS[escenaActual]) {
+ await ESCENAS[escenaActual].salida?.()
+    
+  }
+  
+  if(!ESCENAS[nombre]) {
+        
+  return
+      }
+
+ escenaActual = nombre
+
+ await ESCENAS[escenaActual].inicio?.()
+  cambiandoEscena = false;
+  
+}
+
+function cycloEscenas() {
+  ESCENAS[escenaActual].cyclo?.()
+}
+
+function renderEscenas(alfa) {
+  ESCENAS[escenaActual].render?.(alfa)
+}
+
+
+
+const ANIMACIONES = {
+datos: [
+  {
+   
+    fw: 32,
+    fh: 24,
+    numFramesAncho: 4,
+    
+   
+    fnum: [0,1,2,3],
+
+    
+    
+    duracion: 0.16,
+    bucle: true
+  } ,
+    {
+   
+    fw: 32,
+    fh: 24,  
+numFramesAncho: 4,
+    
+    fnum: [4,5,6,7,8,9],
+    
+    
+    duracion: 0.1,
+    bucle: true
+  },
+  {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 4,
+    
+    fnum: [10],
+    
+    duracion: 0.1,
+    bucle: false
+  }, 
+  {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 4,
+    
+    fnum: [11],
+    
+    duracion: 0.1,
+    bucle: false
+  } ,
+    {
+   
+    fw: 32,
+    fh: 24,
+    numFramesAncho: 4,
+    
+   
+    fnum: [12,13,14,15,16],
+
+    
+    
+    duracion: 0.04,
+    bucle: false
+  } ,
+  ],
+  claves: {
+    jugador0_Quieto : 0,
+    jugador0_Caminar : 1,
+    jugador0_Salto : 2,
+    jugador0_Caida : 3,   
+    jugador0_Accion : 4,   
+
+    jugador1_Quieto : 5,
+    jugador1_Caminar : 6,
+    jugador1_Salto : 7,
+    jugador1_Caida : 8,   
+    jugador1_Accion : 9,   
+
+jugador2_Quieto : 10,
+    jugador2_Caminar : 11,
+    jugador2_Salto : 12,
+    jugador2_Caida : 10,   
+    jugador2_Accion : 12,   
+    
+    jugadorMuerte : 14,   
+    accionVfx : 15
+  }
+}
+
+
+ANIMACIONES.datos[ANIMACIONES.claves.jugador1_Quieto] =   {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 5,
+    
+    fnum: [4,5,6,7],
+    
+    duracion: 0.18,
+    bucle: true
+  }
+ANIMACIONES.datos[ANIMACIONES.claves.jugador1_Caminar] =   {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 5,
+    
+    fnum: [0,1,2,3],
+    
+    duracion: 0.1,
+    bucle: true
+  }
+ANIMACIONES.datos[ANIMACIONES.claves.jugador1_Salto] =   {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 5,
+    
+    fnum: [10,11,12],
+    
+    duracion: 0.1,
+    bucle: false
+  }
+ANIMACIONES.datos[ANIMACIONES.claves.jugador1_Caida] =   {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 5,
+    
+    fnum: [14,15,16],
+    
+    duracion: 0.1,
+    bucle: false
+  }
+
+
+ANIMACIONES.datos[ANIMACIONES.claves.jugador2_Quieto] =   {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 4,
+    
+    fnum: [0,1,2,3],
+    
+    duracion: 0.1,
+    bucle: true
+  }
+ANIMACIONES.datos[ANIMACIONES.claves.jugador2_Caminar] =   {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 4,
+    
+    fnum: [3,4,5,6],
+    
+    duracion: 0.1,
+    bucle: true
+  }
+ANIMACIONES.datos[ANIMACIONES.claves.jugador2_Salto] =   {
+   
+    fw: 32,
+    fh: 24,
+numFramesAncho: 4,
+    
+    fnum: [8,9,10],
+    
+    duracion: 0.06,
+    bucle: false
+  }
+
+ANIMACIONES.datos[ANIMACIONES.claves.jugadorMuerte] = {
+   
+    fw: 18,
+    fh: 18,
+    numFramesAncho: 3,
+    
+   
+    fnum: [0, 1,2,3,4, 5, 6,7],
+
+    
+    
+    duracion: 0.075,
+    bucle: false
+  
+  }
+  ANIMACIONES.datos[ANIMACIONES.claves.accionVfx] = {
+   
+    fw: 16,
+    fh: 16,
+    numFramesAncho: 3,
+    
+   
+    fnum: [1,2,3,4, 5, 6],
+
+    
+    
+    duracion: 0.075,
+    bucle: false
+  } 
+
+
+
+class RenderSprites {
+    constructor(maximo = 2000) {
+        this.maximo = maximo;
+        this.count = 0;
+
+        
+      this.atlasID  = new Uint8Array(maximo);
+        this.x      = new Float32Array(maximo);
+        this.y      = new Float32Array(maximo);
+        this.w      = new Float32Array(maximo);
+        this.h      = new Float32Array(maximo);
+        this.fx      = new Float32Array(maximo);
+        this.fy      = new Float32Array(maximo);
+        this.fw     = new Float32Array(maximo);
+        this.fh     = new Float32Array(maximo);
+        this.centroX    = new Float32Array(maximo);
+        this.centroY    = new Float32Array(maximo);
+        
+        this.capa   = new Int8Array(maximo);
+      this.dirX   = new Int8Array(maximo);
+      this.angulo = new Float32Array(maximo);
+    
+      this.alfa = new Float32Array(maximo);
+        
+
+        
+        this.cos    = new Float32Array(maximo);
+        this.sin    = new Float32Array(maximo);
+
+        
+        this.indices = new Uint16Array(maximo);
+    }
+
+    reset() {
+        this.count = 0;
+    }
+
+   
+    agregar(atlas, x, y, w, h, fx, fy, fw, fh, centroX, centroY, capa, dirX, angulo, alfa) {
+        if (this.count >= this.maximo) return -1;
+   
+        const i = this.count++;
+      this.atlasID[i]  = atlas;
+        this.x[i]      = x;
+        this.y[i]      = y;
+        this.w[i]      = w;
+        this.h[i]      = h;
+        this.fx[i]      = fx;
+        this.fy[i]      = fy;
+        this.fw[i]     = fw;
+        this.fh[i]     = fh;
+        this.centroX[i]     = centroX;
+        this.centroY[i]     = centroY;
+      this.capa[i]   = capa;
+      this.dirX[i]   = dirX;
+        this.angulo[i] = angulo;
+        
+        this.alfa[i] = alfa ?? 1
+        this.cos[i]    = Math.cos(angulo);
+        this.sin[i]    = Math.sin(angulo);
+        
+        
+        this.indices[i] = i;
+   
+        return i;
+    }
+  
+    
+    ordenarPorCapa() {
+        
+        
+        const count = this.count;
+        const capa = this.capa;
+        const indices = this.indices;
+
+        
+        
+        const subIndices = indices.subarray(0, count);
+        
+        
+        
+        subIndices.sort((a, b) => capa[a] - capa[b]);
+    }
+}
+
+function dibujarBufferCanvas(sprites) {
+    
+
+
+  
+  sprites.ordenarPorCapa();
+
+
+  
+ 
+  const { count, indices, cos, sin, atlasID, x, y, w, h, fx, fy, fw, fh, centroX, centroY, dirX, alfa} = sprites;
+
+    for (let j = 0; j < count; j++) {
+        const i = indices[j];
+  
+
+    const recurso = buscarRecurso(atlasID[i]) 
+      if(!recurso) continue
+    
+
+      
+
+
+      const c = cos[i];
+    const s = sin[i];
+    const dx = dirX[i];
+
+    
+
+
+     
+    contexto2D.transform(c * dx, s * dx, -s, c, x[i] , y[i] );
+
+
+   
+const ox = (-w[i] * centroX[i]) ;
+    const oy = (-h[i] * centroY[i]) ;
+      
+      if(webGL) {
+        offsets[i*2+0] = x[i] + ox
+      offsets[i*2+1] = y[i] + oy
+
+scales[i*2+0] = fw[i]
+scales[i*2+1] = fh[i]
+
+        function uvRectPx(sx, sy, sw, sh, AW, AH) {
+  return [
+    sx / AW,              
+    sy / AH,              
+    (sx + sw) / AW,       
+    (sy + sh) / AH,       
+  ];
+}
+
+        const uvs = uvRectPx(fx[i], fy[i], fw[i], fh[i], recurso.width, recurso.height)
+        
+      uvRects[i*4+0] = uvs[0]; uvRects[i*4+1] = uvs[1];
+    uvRects[i*4+2] = uvs[2]; uvRects[i*4+3] = uvs[3];
+      }
+      
+      
+   setTotalSprites(count)
+    
+    
+contexto2D.globalAlpha = alfa[i]
+    contexto2D.drawImage(
+        recurso,
+        fx[i], fy[i], fw[i], fh[i],
+        ox, oy,
+        w[i], h[i]
+    );
+contexto2D.globalAlpha = 1
+   
+      renderCamara2D(0)
+    }
+    
+
+
+  sprites.reset()
+
+}
+
+
+
+
+
+
+
+const MAX_RENDER_UI = 500
+
+const RENDER_UI = {
+
+  atlasID: new Uint8Array(MAX_RENDER_UI),
+  x:       new Float32Array(MAX_RENDER_UI),
+  y:       new Float32Array(MAX_RENDER_UI),
+  w:       new Float32Array(MAX_RENDER_UI),
+  h:       new Float32Array(MAX_RENDER_UI),
+  fx:      new Float32Array(MAX_RENDER_UI),
+  fy:      new Float32Array(MAX_RENDER_UI),
+  fw:      new Float32Array(MAX_RENDER_UI),
+  fh:      new Float32Array(MAX_RENDER_UI),
+
+  capa:     new Int16Array(MAX_RENDER_UI),
+  alfa:     new Float32Array(MAX_RENDER_UI),
+
+  indices: new Uint16Array(MAX_RENDER_UI),
+
+  count: 0,
+  maximo: MAX_RENDER_UI,
+}
+
+
+ function agregarRenderUI(atlas, px, py, pw, ph, pfx, pfy, pfw, pfh, pcapa = 0, palfa = 1) {
+  if (RENDER_UI.count >= RENDER_UI.maximo) return -1;
+
+  const i = RENDER_UI.count++;   
+
+  
+  const { atlasID, x, y, w, h, fx, fy, fw, fh, capa, alfa, indices } = RENDER_UI;
+
+  atlasID[i] = atlas;
+  x[i] = px;  y[i] = py;
+  w[i] = pw;  h[i] = ph;
+  fx[i] = pfx; fy[i] = pfy;
+  fw[i] = pfw; fh[i] = pfh;
+  capa[i] = pcapa;
+  alfa[i] = palfa;
+  indices[i] = i;
+  return i;
+}
+
+  
+  function ordenarPorCapaRendetUI() {
+    const count = RENDER_UI.count;
+    if (count < 2) return;
+
+    const capa = RENDER_UI.capa;
+    let min = capa[0], max = capa[0];
+    for (let i = 1; i < count; i++) {
+      const c = capa[i];
+      if (c < min) min = c;
+      if (c > max) max = c;
+    }
+    const rango = max - min + 1;
+    
+    if (rango > 256) {
+      indices.subarray(0, count).sort((a, b) => capa[a] - capa[b]);
+      return;
+    }
+    const buckets = new Uint16Array(rango + 1);
+    for (let i = 0; i < count; i++) buckets[capa[i] - min + 1]++;
+    for (let i = 1; i <= rango; i++) buckets[i] += buckets[i - 1];
+    for (let i = 0; i < count; i++) {
+      const b = capa[i] - min;
+      RENDER_UI.indices[buckets[b]++] = i;
+    }
+  }
+
+
+
+
+
+
+function dibujarUI() {
+  ordenarPorCapaRendetUI();
+
+  const { count, indices, atlasID, x, y, w, h, fx, fy, fw, fh, alfa } = RENDER_UI;
+
+  for (let j = 0; j < count; j++) {
+    const i = indices[j];
+    const recurso = buscarRecurso(atlasID[i]);
+    if (!recurso) continue;
+
+    const a = alfa[i];
+    if (a <= 0) continue;
+    if (a < 1) contexto2D.globalAlpha = a;
+
+    contexto2D.drawImage(
+      recurso,
+      fx[i], fy[i], fw[i], fh[i],
+     x[i], y[i], w[i], h[i]
+    );
+
+    if (a < 1) contexto2D.globalAlpha = 1;
+  }
+
+  
+ RENDER_UI.count = 0;
+  
+}
+
+
+
+async function cargarJSON(url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    
+  }
+}
+
+
+
+let TILE_MAP = {}
+const CELDA_TAM = 32
+
+
+function cargarNivel(nivel) {
+  TILE_MAP = NIVELES[nivel]
+}  
+
+
+function tileSolido(tx,ty) {
+const colision = [-1]
+  
+  const tilePos = getTilePos(tx,ty)
+  const idTile = getTileID(tilePos)
+let esSolido = false
+
+  if(idTile != -1) return true
+ 
+
+  return false
+  for (let i = 0; i < colision.length; i++) {
+   if(colision[i] === idTile ) {
+     return true
+     
+   }
+  }
+
+
+  
+  return false
+  
+}
+        
+  
+
+
+  function colisionTileMap(x, y, ancho, alto) {
+   if(!TILE_MAP.dataMap) return
+    const izquierda = Math.floor(x / CELDA_TAM);
+    const derecha = Math.floor((x + ancho - 1) / CELDA_TAM);
+    const arriba = Math.floor(y / CELDA_TAM);
+    const abajo = Math.floor((y + alto - 1) / CELDA_TAM);
+
+    for (let ty = arriba; ty <= abajo; ty++) {
+        for (let tx = izquierda; tx <= derecha; tx++) {
+            if (tileSolido(tx,ty)) {
+
+
+            const tilePos = getTilePos(tx,ty)
+                 
+              
+                return tilePos;
+            }
+        }
+    }
+    return false;
+}
+
+
+function getTilePos(x,y) {
+  if(!TILE_MAP.dataMap) return
+  return x + (TILE_MAP.anchoMapa * y)
+}
+function getTileID(tilePos) {
+  if(!TILE_MAP.dataMap) return
+ return TILE_MAP.dataMap[1][tilePos] - 1
+}
+function setTileID(tilePos,nuevaID) {
+  if(!TILE_MAP.dataMap) return
+  TILE_MAP.dataMap[1][tilePos] = nuevaID
+}
+
+
+function dibujarTileMap(tileMap) {
+
+  if(!TILE_MAP.dataMap) return
+
+  
+  recurso = buscarIDRecurso('tileBase')
+  
+
+const TILE_MAP_ORDEN = [-1,1,10]
+
+const TileExtra = 4
+
+const mitadAnchoMundo = (canvas.width /2) / camara2D.zoom;
+const mitadAltoMundo  = (canvas.height /2) / camara2D.zoom;
+
+const inicioX = Math.max(0, Math.floor((camara2D.x - mitadAnchoMundo) / CELDA_TAM) - TileExtra);
+const finX    = Math.min(TILE_MAP.anchoMapa, Math.ceil((camara2D.x + mitadAnchoMundo) / CELDA_TAM) + TileExtra);
+
+const inicioY = Math.max(0, Math.floor((camara2D.y - mitadAltoMundo) / CELDA_TAM) - TileExtra);
+const finY    = Math.min(TILE_MAP.altoMapa, Math.ceil((camara2D.y + mitadAltoMundo) / CELDA_TAM) + TileExtra);
+
+  
+  const x0 = (inicioX + 0.5) * CELDA_TAM;
+const y0 = (inicioY + 0.5) * CELDA_TAM;
+const x1 = (finX - 0.5) * CELDA_TAM;
+const y1 = (finY - 0.5) * CELDA_TAM;
+const w  = x1 - x0;
+const h  = y1 - y0;
+
+contexto2D.fillStyle = '#84639b';
+contexto2D.fillRect(x0, y0, w, h);
+  
+  
+ 
+
+  const tileSet = buscarIDRecurso('TileSet')
+  
+  for (let i = 0; i < TILE_MAP.dataMap.length; i++) {
+
+capa = TILE_MAP.dataMap[i] 
+    
+  for (let y = inicioY; y < finY; y++) {
+    for (let x = inicioX; x < finX; x++) {
+
+ 
+
+      
+      tileID = getTilePos(x,y)
+
+
+      
+     
+
+posX = x * CELDA_TAM
+posY = y * CELDA_TAM
+      
+
+      
+
+  
+      
+        const idBase = capa[tileID] -1 ;
+        const xImg = (idBase % TILE_MAP.tilesetAncho) * TILE_MAP.celdaTam;
+        const yImg = Math.floor(idBase / TILE_MAP.tilesetAncho) * TILE_MAP.celdaTam;
+
+
+      
+    gestorSprites.agregar(tileSet,posX,posY,CELDA_TAM,CELDA_TAM,xImg,yImg,TILE_MAP.celdaTam,TILE_MAP.celdaTam,0,0,TILE_MAP_ORDEN[i],1,0)  
+
+      continue
+      DEBUG_COLISION.push({
+    x:posX,
+    y:posY,
+    ancho:CELDA_TAM,
+    alto:CELDA_TAM,
+        color: '#f00'
+  })
+
+    
+
+      
+    }
+  }
+
+}
+
+
+}
+
+
+const TILES_ESPECIALES = {
+  ROMPIBLE: [5,10],
+  GASEOSO: [15,16],
+  LIQUIDO: [20,21],
+  PINCHOS: [4,9,14,19],
+}
+
+const CONTROLES = {
+  izquierda: 0,
+  derecha: 0,
+  arriba: 0,
+  abajo: 0,
+  salto: 0,
+  cambiaFormaArriba: 0,
+  cambiaFormaAbajo: 0,
+  accion: 0,
+}
+
+
+function actualizarTexturaDeEstadoJugador() {
+
+let frameY = 0
+let frameYArriba = 0
+let frameYAbajo = 0
+  let spriteX = 0
+  let spriteY = 0
+  let spriteW = 0
+  let spriteH = 0
+  let jugadorW = 0
+  let jugadorH = 0
+  switch (jugador.forma) {
+    case 0: 
+      frameY = 0
+      frameYArriba = 16
+      frameYAbajo = 32
+spriteX = 10
+   spriteY = -5
+   spriteH = 24*1.15
+   spriteW = 32*1.15
+   jugadorW = 24
+   jugadorH = 24
+   jugadorW = 16*1.2
+   jugadorH = 16*1.2
+      BOTONES_UI.activo[botonesUi.bX] = 1
+      break;
+    case 1: 
+      frameY = 16
+      frameYArriba = 32
+      frameYAbajo = 0
+     spriteX = 8
+   spriteY = -4
+   spriteH = 24
+   spriteW = 32
+     jugadorW = 16*1.2
+   jugadorH = 16*1.2
+
+  BOTONES_UI.activo[botonesUi.bX] = 0
+      
+      break;
+    case 2: 
+      frameY = 32
+      frameYArriba = 0
+      frameYAbajo = 16
+spriteX = 8
+   spriteY = 2
+   spriteH = 24
+   spriteW = 32
+      jugadorW = 16*1.2
+   jugadorH = 16*1.2
+      BOTONES_UI.activo[botonesUi.bX] = 0
+        break;
+  }
+jugador.estado = ESTADOS.QUIETO
+jugador.tiempoAccion = 0
+jugador.sprite.x = spriteX
+jugador.sprite.y = spriteY
+jugador.sprite.h = spriteH
+jugador.sprite.w = spriteW
+
+  jugador.ancho = jugadorW
+
+  jugador.alto = jugadorH
+  
+jugador.sprite.id = buscarIDRecurso('jugador' + jugador.forma)
+  BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ARRIBA].sprite.fy = frameYArriba
+      BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ABAJO].sprite.fy = frameYAbajo
+      BOTONES_UI_DATOS[BOTONES_UI_ID.BOTON_SALTO].sprite.fy = frameY
+      BOTONES_UI_DATOS[BOTONES_UI_ID.BOTON_ACCION].sprite.fy = frameY
+}
+
+function controlesJugador() {
+  
+  if(CONTROLES.cambiaFormaArriba) {
+    CONTROLES.cambiaFormaArriba = false
+    jugador.forma++ 
+    
+    if(jugador.forma>2) jugador.forma=0
+    actualizarTexturaDeEstadoJugador() 
+   
+    for (let i = 0; i < 32; i++) {
+      const velX = Math.cos(i) * rMinMax(1,2)
+      const velY = Math.sin(i) * rMinMax(1,2)
+      const posX = Math.cos(i) * 40
+      const posY = Math.sin(i) * 40
+      VFXS.crearParticula(
+        jugador.x+(jugador.ancho/2)+posX,
+        jugador.y+(jugador.alto/2)+posY, 
+        -velX, 
+        -velY,'particula',.6)
+      VFXS.crearParticula(
+        jugador.x+(jugador.ancho/2),
+        jugador.y+(jugador.alto/2), 
+        velX, 
+        velY,'particula',.6)
+
+    }
+    
+      }
+  else if(CONTROLES.cambiaFormaAbajo) {
+    CONTROLES.cambiaFormaAbajo = false
+    jugador.forma--
+    
+    if(jugador.forma<0) jugador.forma=2
+    actualizarTexturaDeEstadoJugador() 
+    for (let i = 0; i < 32; i++) {
+      const velX = Math.cos(i) * rMinMax(1,2)
+      const velY = Math.sin(i) * rMinMax(1,2)
+      const posX = Math.cos(i) * 40
+      const posY = Math.sin(i) * 40
+      VFXS.crearParticula(
+        jugador.x+(jugador.ancho/2)+posX,
+        jugador.y+(jugador.alto/2)+posY, 
+        -velX, 
+        -velY,'particula',.6)
+      VFXS.crearParticula(
+        jugador.x+(jugador.ancho/2),
+        jugador.y+(jugador.alto/2), 
+        velX, 
+        velY,'particula',.6)
+
+    }
+  }
+}
+
+const jugador = {
+  prevX:0,
+  prevY:0,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+
+  xInicial: 0,
+  yInicial: 0,
+  
+  ancho: 19.2,
+  alto: 19.2,
+   
+  vida: 3,
+
+  zoomTiempo: 0,
+
+
+sprite: {
+  id: null,
+  animID: 0,
+frameActual: 0,
+reloj: 0,
+  dirX: 1,
+ 
+  centroX: .5,
+  centroY: .5,
+  x:8,
+  y:-6,
+    h:24,
+    w:32,
+  fx:0,
+  fy:0,
+  fw:0,
+  fh:0,
+  },
+
+
+  
+  velocidad: [2,2.8,3],                  
+    velocidadMaximaCaida: [20,15,6],       
+    velocidadDeslizamientoPared: 0.8, 
+    fuerzaSalto: [-5,-5.5,2],                
+    
+    enSuelo: false,                  
+    
+    direccionX: 1,  
+  
+             
+tiempoAccion: 0 ,
+velocidadMaxDash: 20 ,
+accionDir: 0 , 
+  
+  tiempoCoyote: 0 ,
+  estado: 0,
+  forma:2,
+
+}
+
+let COLOR_DRBUG_JUGADOR = null
+
+const DEBUG_TXT = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  enSuelo: 0,
+  forma: 0,
+}
+
+function posicionJugador(x,y) {
+
+CONTROLES.izquierda= 0
+  CONTROLES.derecha= 0
+  CONTROLES.arriba= 0
+  CONTROLES.abajo= 0
+  CONTROLES.salto= 0
+  CONTROLES.cambiaFormaArriba= 0
+  CONTROLES.cambiaFormaAbajo= 0
+  CONTROLES.accion= 0
+
+  
+  jugador.prevX = x
+  jugador.prevY = y
+  jugador.x = x
+  jugador.y = y
+  jugador.vx = 0
+  jugador.vy = 0
+  
+  jugador.direccionX = 1
+  jugador.sprite.dirX = 1
+  jugador.zoomTiempo = 5
+jugador.vivo = true
+jugador.forma = FORMAS.SOLIDO 
+ actualizarTexturaDeEstadoJugador()
+}
+
+function golpeJugador(dir) {
+  jugador.vy = -2
+  jugador.vx = 4 * dir
+    jugador.vida--
+  if(jugador.vida<=0) muerteJugador() 
+}
+
+
+function muerteJugador(x,y) {
+  if(!jugador.vivo) return
+  repSonido(SONIDO_MUERTE)
+  
+  contadorMuertes+=1
+  guardarLocalStorage()
+  jugador.vivo = false
+  jugador.vx = 0
+  jugador.vy = 0
+  jugador.vida = 3
+
+  setEscalaTiempo(0)  
+  sacudirCamara2D(3,.5)
+
+
+  
+  VFXS.crearParticula(jugador.x+(jugador.ancho/2), jugador.y+(jugador.alto/2), 0, -.5, 'jMuerteVfx')
+ 
+  
+
+  
+  
+  
+  setTimeout(()=>{
+    
+    setEscalaTiempo(1)  
+    
+  },100)
+  
+  
+  setTimeout(()=>{
+  
+    cambiarEscena('nivel')
+  },1500)
+  
+}
+
+function moverYColisionar(jugador) {
+  COLOR_DRBUG_JUGADOR = null
+
+DEBUG_TXT.x = jugador.x
+DEBUG_TXT.y = jugador.y
+DEBUG_TXT.vx = jugador.vx
+DEBUG_TXT.vy = jugador.vy
+DEBUG_TXT.enSuelo = jugador.estado
+
+  
+ if(jugador.forma === FORMAS.SOLIDO) 
+  DEBUG_TXT.forma = String('Solido: ') + jugador.forma
+ if(jugador.forma === FORMAS.LIQUIDO) 
+  DEBUG_TXT.forma = String('Liquido: ') + jugador.forma
+ if(jugador.forma === FORMAS.GASEOSO) 
+  DEBUG_TXT.forma = String('Gaseoso: ') + jugador.forma
+
+  jugador.prevX = jugador.x;
+  jugador.prevY = jugador.y;
+  jugador.enSuelo = false;
+
+  const pasoMax = Math.max(1, Math.floor(Math.min(jugador.ancho, jugador.alto) * 0.5)); 
+
+  
+  let restanteX = jugador.vx;
+  while (Math.abs(restanteX) > 0) {
+    const pasoX = Math.abs(restanteX) > pasoMax ? Math.sign(restanteX) * pasoMax : restanteX;
+    const pruebaX = jugador.x + pasoX;
+   let tilePosX = colisionTileMap(pruebaX, jugador.y, jugador.ancho, jugador.alto) || colisionTileMap(pruebaX, jugador.y, jugador.ancho, jugador.alto);    
+    const tileIDX = getTileID(tilePosX);
+
+    if (tileIDX) {
+      const dirX = Math.sign(jugador.vx)
+    
+       if (TILES_ESPECIALES.PINCHOS.includes(tileIDX) ) muerteJugador(0,0)
+
+         else if (TILES_ESPECIALES.LIQUIDO.includes(tileIDX)  && jugador.forma === FORMAS.LIQUIDO) {
+        if (jugador.vx > 1.5) jugador.vx = 1.5;
+        if (jugador.vx < -1.5) jugador.vx = -1.5;
+       
+
+        
+
+
+
+        
+        jugador.x = pruebaX;
+        restanteX -= pasoX;
+        continue;
+           
+         }
+      else if (TILES_ESPECIALES.ROMPIBLE.includes(tileIDX) && jugador.forma === FORMAS.SOLIDO && Math.abs(jugador.vx) > 4) {         
+        golpeTile(tilePosX, true);
+        jugador.vx = -dirX * 6;
+      } else {
+        if (Math.abs(jugador.vx) > 4) {
+          golpeTile(tilePosX, false);
+          jugador.vx = -dirX * 4;
+        } else {
+          jugador.vx = 0;
+        }
+      }
+      break; 
+    }
+
+    jugador.x = pruebaX;
+    restanteX -= pasoX;
+  }
+
+  
+  let restanteY = jugador.vy;
+  while (Math.abs(restanteY) > 0) {
+    const pasoY = Math.abs(restanteY) > pasoMax ? Math.sign(restanteY) * pasoMax : restanteY;
+    const pruebaY = jugador.y + pasoY;
+    const tilePosY = colisionTileMap(jugador.x, pruebaY, jugador.ancho, jugador.alto);
+    const tileIDY = getTileID(tilePosY);
+
+    if (tileIDY) {
+      if (TILES_ESPECIALES.PINCHOS.includes(tileIDY) ) muerteJugador(0,0)
+
+      else if (TILES_ESPECIALES.ROMPIBLE.includes(tileIDY) && jugador.forma === FORMAS.SOLIDO && Math.abs(jugador.vy) > 6) {
+        const dirY = Math.sign(jugador.vy) || 1;
+        golpeTile(tilePosY, true);
+        jugador.tiempoAccion = 0
+        jugador.vy = -dirY * 8;
+      } else if (TILES_ESPECIALES.LIQUIDO.includes(tileIDY)  && jugador.forma === FORMAS.LIQUIDO) {
+        if (jugador.vy > 1.5) jugador.vy = 1.5;
+       
+
+        
+
+
+
+        
+        jugador.y = pruebaY;
+        restanteY -= pasoY;
+        continue;
+      } else if (TILES_ESPECIALES.GASEOSO.includes(tileIDY)  && jugador.forma === FORMAS.GASEOSO) {
+        jugador.vy *= 0.9;
+        jugador.y = pruebaY;
+        restanteY -= pasoY;
+        continue;
+      } else {
+        if (jugador.vy > 0) {
+          jugador.enSuelo = true;
+          jugador.vy = 0;
+        } else if (jugador.vy < 0) {
+          jugador.vy = 0;
+        }
+        break; 
+      }
+    }
+
+    jugador.y = pruebaY;
+    restanteY -= pasoY;
+  }
+
+  jugador.x = jugador.x | 0;
+  jugador.y = jugador.y | 0;
+}
+
+
+function animarJugador(sprite) {
+    const animActual = ANIMACIONES.datos[sprite.animID];
+    if (!animActual || animActual.duracion <= 0) return;
+
+    const totalFrames = animActual.fnum.length;
+    const duracion = animActual.duracion;
+
+    if (totalFrames > 1) {
+        sprite.reloj += DT_FIJO;
+        while (sprite.reloj >= duracion) {
+            sprite.reloj -= duracion;
+            let frame = sprite.frameActual + 1;
+            if (frame >= totalFrames) {
+                frame = animActual.bucle ? 0 : totalFrames - 1;
+            }
+            sprite.frameActual = frame;
+        }
+    }
+
+    const frame = animActual.fnum[sprite.frameActual];
+    const nfa = animActual.numFramesAncho;
+    sprite.fx = (frame % nfa) * animActual.fw;
+    sprite.fy = Math.floor(frame / nfa) * animActual.fh;
+    sprite.fw = animActual.fw;
+    sprite.fh = animActual.fh;
+}
+
+function reproducirAnimacionJugador(animClave, sprite) {
+    const nuevaAnim = ANIMACIONES.claves[animClave];
+    if (sprite.animID === nuevaAnim) return;
+    sprite.animID = nuevaAnim;
+    sprite.frameActual = 0;
+    sprite.reloj = 0;
+}
+
+
+
+const ESTADOS = Object.freeze({
+  QUIETO: 0,
+  CAMINAR: 1,
+  SALTAR: 2,
+  CAIDA: 3,
+  ACCION: 4,
+});
+const FORMAS = Object.freeze({
+  SOLIDO: 0,
+  LIQUIDO: 1,
+  GASEOSO: 2  
+});
+
+
+
+
+
+
+function golpeTile(tilePos, destruirRoca) {
+ if(destruirRoca) {
+   setTileID(tilePos,0)  
+ if(TILES_ESPECIALES.ROMPIBLE.includes(getTileID(tilePos-TILE_MAP.anchoMapa))
+) setTileID(tilePos-TILE_MAP.anchoMapa,0)
+ if(TILES_ESPECIALES.ROMPIBLE.includes(getTileID(tilePos+TILE_MAP.anchoMapa))
+) setTileID(tilePos+TILE_MAP.anchoMapa,0)
+   sacudirCamara2D(3,.15)
+
+   repSonido(SONIDO_PARED_ROTA)
+for (let p = 0; p < 20; p++) {
+   VFXS.crearParticula(
+ jugador.x,
+ jugador.y, 
+    Math.cos(p)* rMinMax(1,2), 
+    (Math.sin(p)* rMinMax(1,2))+1,
+     'particulaRoca', .6
+  )
+
+ }     
+
+   
+ } else {
+   repSonido(SONIDO_PARED_ROTA)
+   sacudirCamara2D(4,.3)
+ }
+  
+  
+  setEscalaTiempo(0)  
+  
+setTimeout(()=>{
+    
+    setEscalaTiempo(1)  
+  },25)
+}
+
+
+
+function aplicarGravedad(velocidadMaxima) {
+
+  if(jugador.forma === FORMAS.GASEOSO) jugador.vy -= 0.1
+  else jugador.vy += 0.2
+    
+  
+  if (jugador.vy > velocidadMaxima) {
+    jugador.vy = velocidadMaxima;
+  }
+  if (jugador.vy < -2 && jugador.forma === FORMAS.GASEOSO) {
+    jugador.vy = -2;
+  }
+}
+
+function actualizarMovimientoAire() {
+  if (jugador.direccionX !== 0) {
+    jugador.vx += 0.3 * jugador.direccionX;
+    if (Math.abs(jugador.vx) > jugador.velocidad[jugador.forma]) {
+      jugador.vx = jugador.velocidad[jugador.forma] * jugador.direccionX;
+    }
+  } else {
+    const friccion = 0.05;
+    if (jugador.vx > 0) jugador.vx = Math.max(0, jugador.vx - friccion);
+    if (jugador.vx < 0) jugador.vx = Math.min(0, jugador.vx + friccion);
+  }
+}
+
+function ejecutarSalto() {
+ if(jugador.forma != FORMAS.GASEOSO) CONTROLES.salto = false
+
+  if (!jugador.enSuelo && jugador.tiempoCoyote <= 0 && jugador.forma !== FORMAS.GASEOSO) return;
+  
+  jugador.vy = jugador.fuerzaSalto[jugador.forma]
+  jugador.tiempoCoyote = 0;
+ 
+    jugador.estado = ESTADOS.SALTAR;
+ if(jugador.forma != FORMAS.GASEOSO) repSonido(SONIDO_SALTO)
+ if(jugador.forma === FORMAS.GASEOSO) repSonido(SONIDO_SALTO_GASEOSO)
+  
+}
+
+function ejecutarAccion(dir) {
+  if(jugador.tiempoAccion > 0) return 
+  CONTROLES.accion = 0
+ 
+if(jugador.forma === FORMAS.SOLIDO)  {
+  jugador.tiempoAccion = .2
+  repSonido(SONIDO_ACCION_SOLIDO)
+ 
+}
+else if(jugador.forma === FORMAS.LIQUIDO)  jugador.tiempoAccion = .01
+ 
+  jugador.accionDir = 0
+    
+    jugador.estado = ESTADOS.ACCION; 
+
+  
+}
+
+
+
+function jugadorEstadoQuieto(jugador)  { 
+reproducirAnimacionJugador('jugador' + jugador.forma + '_Quieto', jugador.sprite)
+  jugador.enSuelo = true;
+  jugador.tiempoCoyote = 15;
+  
+  
+  const friccion = 0.4;
+  if (jugador.vx > 0) jugador.vx = Math.max(0, jugador.vx - friccion);
+  if (jugador.vx < 0) jugador.vx = Math.min(0, jugador.vx + friccion);
+  if (entreRango(-0.01, jugador.vx, 0.01)) jugador.vx = 0;
+
+  
+  
+  
+  if (jugador.direccionX !== 0) {
+    jugador.estado = ESTADOS.CAMINAR;
+    return;
+  }
+  if (CONTROLES.salto) {
+    ejecutarSalto()
+    return;
+  } 
+  if(CONTROLES.accion){
+    ejecutarAccion(0)
+    return
+  }
+  
+    
+  const tilePosY = colisionTileMap(jugador.x, jugador.y + 1, jugador.ancho, jugador.alto)
+const tileIDY = getTileID(tilePosY);
+  
+   
+  if ((!tileIDY || tileIDY === 4)
+     && jugador.forma != FORMAS.GASEOSO) {
+    jugador.enSuelo = false;
+    jugador.estado = ESTADOS.CAIDA;
+    return;
+  }
+  if(jugador.forma === FORMAS.GASEOSO) {
+    jugador.enSuelo = false;
+    jugador.estado = ESTADOS.CAIDA;
+    return;
+  }
+}
+let tPart = 0
+function jugadorEstadoCaminar(jugador) { 
+reproducirAnimacionJugador('jugador' + jugador.forma + '_Caminar', jugador.sprite)
+  
+  
+
+
+  if(tPart<=0) {
+ 
+    VFXS.crearParticula(
+ (jugador.x + (jugador.ancho/2))-14*jugador.sprite.dirX,
+  jugador.y+jugador.alto-5, rMinMax(.05,.3)*-jugador.sprite.dirX, -rMinMax(.05,.4))
+
+    VFXS.crearParticula(
+ (jugador.x + (jugador.ancho/2))-16*jugador.sprite.dirX,
+  jugador.y+jugador.alto-8, rMinMax(.08,.3)*-jugador.sprite.dirX, -rMinMax(.08,.6))
+
+    
+    VFXS.crearParticula(
+ (jugador.x + (jugador.ancho/2))-10*jugador.sprite.dirX,
+  jugador.y+jugador.alto-4, rMinMax(.02,.2)*-jugador.sprite.dirX, -rMinMax(.04,.3))
+
+    
+    tPart = .2
+  } else tPart -= DT_FIJO
+  
+jugador.enSuelo = true;
+  jugador.tiempoCoyote = 15;
+
+  
+  if (jugador.direccionX !== 0) {
+    jugador.vx += 0.4 * jugador.direccionX;
+    if (Math.abs(jugador.vx) > jugador.velocidad[jugador.forma]) {
+      jugador.vx = jugador.velocidad[jugador.forma] * jugador.direccionX;
+    }
+  }
+
+
+
+
+  
+    
+if (jugador.direccionX === 0) {
+    jugador.estado = ESTADOS.QUIETO;
+    return;
+  }
+  if (CONTROLES.salto) {
+    ejecutarSalto()
+    return;
+  }
+  if(CONTROLES.accion){
+    ejecutarAccion(0)
+    return
+  }
+  const tilePosY = colisionTileMap(jugador.x, jugador.y + 1, jugador.ancho, jugador.alto)
+const tileIDY = getTileID(tilePosY);
+  
+   
+  if ((!tileIDY || tileIDY === 4)
+     && jugador.forma != FORMAS.GASEOSO) {
+    jugador.enSuelo = false;
+    jugador.estado = ESTADOS.CAIDA;
+    return;
+  }
+  if(jugador.forma === FORMAS.GASEOSO) {
+    jugador.enSuelo = false;
+    aplicarGravedad(jugador.velocidadMaximaCaida[jugador.forma]);
+  
+  
+    return;
+  }
+}
+
+
+function jugadorEstadoAccion(jugador) { 
+reproducirAnimacionJugador('jugador' + jugador.forma + '_Accion', jugador.sprite)
+  
+  
+
+  if(jugador.forma === FORMAS.SOLIDO) {
+    
+  
+  VFXS.crearParticula(jugador.x +((jugador.ancho/2)-16*jugador.sprite.dirX)
+    , jugador.y + (Math.random()*16)
+                    , ( (Math.random())*2 ) *-jugador.sprite.dirX, -(Math.random()), "particula", 1)
+
+  VFXS.crearParticula(jugador.x +((jugador.ancho/2)-10*jugador.sprite.dirX)
+    , jugador.y + (Math.random()*16)
+                    , ( (Math.random())*2 ) *-jugador.sprite.dirX, -(Math.random()), "particula", 1)
+
+
+  
+
+  
+  
+
+if(jugador.accionDir === 0) {
+  jugador.vx += 1.2 * jugador.sprite.dirX;
+  if (Math.abs(jugador.vx) > jugador.velocidadMaxDash) {
+      jugador.vx = jugador.velocidadMaxDash * jugador.sprite.dirX;
+    }
+} else {
+  jugador.vy += 4.2;
+  if (jugador.vy > jugador.velocidadMaxDash) {
+      jugador.vy = jugador.velocidadMaxDash;
+    }
+}
+  
+    }
+  else if(jugador.forma === FORMAS.LIQUIDO) {
+    PROYECTILES.crear(jugador.x + (16*jugador.sprite.dirX), jugador.y, jugador.sprite.dirX, 'jugador')
+  }
+  
+  jugador.tiempoAccion -= DT_FIJO
+
+  
+
+  
+    
+if(
+  
+jugador.tiempoAccion <=0
+) {
+  
+  jugador.estado = ESTADOS.QUIETO
+}
+
+  return
+if (jugador.direccionX === 0) {
+    jugador.estado = ESTADOS.QUIETO;
+    return;
+  }
+  if (CONTROLES.salto) {
+    ejecutarSalto()
+    return;
+  }
+  if (!colisionTileMap(jugador.x, jugador.y + 1, jugador.ancho, jugador.alto)) {
+    jugador.enSuelo = false;
+    jugador.estado = ESTADOS.CAIDA;
+    return;
+  }
+}
+
+function jugadorEstadoSaltar(jugador)  { 
+reproducirAnimacionJugador('jugador' + jugador.forma + '_Salto', jugador.sprite)
+
+  
+  
+  if (jugador.tiempoCoyote > 0) jugador.tiempoCoyote--;
+
+  actualizarMovimientoAire();
+  aplicarGravedad(jugador.velocidadMaximaCaida[jugador.forma]);
+  
+
+  
+  if( (jugador.vy >= 0 && jugador.forma != FORMAS.GASEOSO) 
+      ||
+
+    (jugador.vy <= 0 && jugador.forma === FORMAS.GASEOSO) ) {
+    jugador.estado = ESTADOS.CAIDA;
+    return;
+  }
+  if (jugador.enSuelo) {
+    jugador.estado = ESTADOS.QUIETO
+      return;
+  }
+  if(CONTROLES.accion){
+    ejecutarAccion(1)
+    return
+  }
+  if (CONTROLES.salto) {
+    ejecutarSalto();
+    return;
+  }
+
+  jugador.enSuelo = false;
+}
+
+function jugadorEstadoCaida(jugador)   {  
+reproducirAnimacionJugador('jugador' + jugador.forma + '_Caida', jugador.sprite)
+ 
+  if (jugador.tiempoCoyote > 0) jugador.tiempoCoyote--;
+
+
+  actualizarMovimientoAire();
+  
+  aplicarGravedad(jugador.velocidadMaximaCaida[jugador.forma]);
+  
+  
+  
+  
+   
+  if (jugador.enSuelo && jugador.forma != FORMAS.GASEOSO) {
+   
+    jugador.estado = ESTADOS.QUIETO
+   
+    return;
+  }
+  if (jugador.forma === FORMAS.GASEOSO && jugador.direccionX != 0) {
+   
+    jugador.estado = ESTADOS.CAMINAR
+    return;
+  }
+  if(CONTROLES.accion){
+    ejecutarAccion(1)
+    return
+  }
+  if (CONTROLES.salto) {
+    ejecutarSalto();
+    return;
+  }
+
+  jugador.enSuelo = false;
+}
+
+const HANDLERS = [];
+HANDLERS[ESTADOS.QUIETO]  = jugadorEstadoQuieto;
+HANDLERS[ESTADOS.CAMINAR] = jugadorEstadoCaminar;
+HANDLERS[ESTADOS.SALTAR]  = jugadorEstadoSaltar;
+HANDLERS[ESTADOS.CAIDA]   = jugadorEstadoCaida;
+HANDLERS[ESTADOS.ACCION]   = jugadorEstadoAccion;
+Object.freeze(HANDLERS);
+
+function jugadorMaqEstados(jugador) {
+  const cycloEstado = HANDLERS[jugador.estado];
+  cycloEstado?.(jugador);
+
+return
+
+  
+switch(jugador.estado) {
+      case ESTADOS.QUIETO:
+      break
+      case ESTADOS.CAMINAR:
+      break
+  }
+}
+
+function jugadorInactividad() {
+  if(jugador.zoomTiempo <=0) camaraZoom(1.2)
+
+
+
+if(!(CONTROLES.izquierda!=1 &&
+CONTROLES.derecha!=1 &&
+CONTROLES.cambiaFormaArriba!=1 &&
+CONTROLES.cambiaFormaAbajo!=1 &&
+CONTROLES.salto!=1 &&
+CONTROLES.accion!=1)) {
+  jugador.zoomTiempo = 5
+  camaraZoom(1)
+}
+
+  if(jugador.zoomTiempo>0) jugador.zoomTiempo -= DT_FIJO
+  
+}
+
+function cycloJugador() {
+  if(!jugador.vivo) return
+  
+
+  jugadorInactividad()
+  
+controlesJugador()
+
+  if(jugador.tiempoAccion<= 0) {
+    
+  
+  let direccionX = 0
+  if(CONTROLES.izquierda) direccionX = -1
+if(CONTROLES.derecha) direccionX = 1
+
+  jugador.direccionX = direccionX
+ 
+   if(direccionX!=0) jugador.sprite.dirX = direccionX
+
+
+
+  }
+
+
+animarJugador(jugador.sprite)
+  
+  jugadorMaqEstados(jugador)
+  
+  moverYColisionar(jugador)
+
+  agregarColision(0,COLISION_ID.JUGADOR, jugador.x, jugador.y, 
+                jugador.ancho,
+    jugador.alto)
+
+  
+}
+
+
+function renderJugador(alfa) {
+  if(!jugador.vivo) return
+  
+
+let x = Math.round(lerp(jugador.prevX,jugador.x,alfa))
+let y = Math.round(lerp(jugador.prevY,jugador.y,alfa)) 
+  
+gestorSprites.agregar(
+  jugador.sprite.id,
+        x+jugador.sprite.x, y+jugador.sprite.y,
+        jugador.sprite.w*2, jugador.sprite.h*2,
+        jugador.sprite.fx, jugador.sprite.fy, jugador.sprite.fw, jugador.sprite.fh,jugador.sprite.centroX,jugador.sprite.centroY,
+        0,jugador.sprite.dirX,0
+    );
+
+
+DEBUG_COLISION.push({
+    x:jugador.x,
+    y:jugador.y,
+    ancho:jugador.ancho,
+    alto:jugador.alto,
+  color: COLOR_DRBUG_JUGADOR
+  })
+
+  
+}
+
+
+const RESPUESTA_COLISION3 = [0, 0]; 
+
+function colision(a, b, sol) {
+  
+  sol[0] = 0; 
+  sol[1] = 0;
+
+  const p1x = a[0], p1y = a[1], r1 = a[2], w1 = a[3], h1 = a[4];
+  const p2x = b[0], p2y = b[1], r2 = b[2], w2 = b[3], h2 = b[4];
+
+  
+  if (r1 > 0 && r2 > 0) {
+    const dx = p1x - p2x;
+    const dy = p1y - p2y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const overlap = (r1 + r2) - dist;
+
+    if (overlap > 0) {
+      sol[0] = (dx / dist) * overlap;
+      sol[1] = (dy / dist) * overlap;
+      return true;
+    }
+    return false;
+  }
+
+  
+  if (r1 > 0 || r2 > 0) {
+    const isA = r1 > 0;
+    const cx = isA ? p1x : p2x;
+    const cy = isA ? p1y : p2y;
+    const rad = isA ? r1 : r2;
+
+    const rx = isA ? p2x : p1x;
+    const ry = isA ? p2y : p1y;
+    const rw = isA ? w2 : w1;
+    const rh = isA ? h2 : h1;
+
+    const px = Math.max(rx, Math.min(cx, rx + rw));
+    const py = Math.max(ry, Math.min(cy, ry + rh));
+
+    const dx = cx - px;
+    const dy = cy - py;
+    const dist = Math.hypot(dx, dy) || 1;
+    const overlap = rad - dist;
+
+    if (overlap > 0) {
+      const factor = (isA ? 1 : -1) * (overlap / dist);
+      sol[0] = dx * factor;
+      sol[1] = dy * factor;
+      return true;
+    }
+    return false;
+  }
+
+  
+  const overlapX1 = p1x + w1 - p2x;
+  const overlapX2 = p2x + w2 - p1x;
+  const overlapY1 = p1y + h1 - p2y;
+  const overlapY2 = p2y + h2 - p1y;
+
+  if (overlapX1 > 0 && overlapX2 > 0 && overlapY1 > 0 && overlapY2 > 0) {
+    if (Math.min(overlapX1, overlapX2) < Math.min(overlapY1, overlapY2)) {
+      sol[0] = overlapX1 < overlapX2 ? -overlapX1 : overlapX2;
+    } else {
+      sol[1] = overlapY1 < overlapY2 ? -overlapY1 : overlapY2;
+    }
+    return true;
+  }
+
+  return false;
+}
+
+const datosJugador = [0,0,0,16,16]
+
+class GestorEntidades {
+    constructor(maximo) {
+        this.maximo = maximo;
+        this.count = 0;
+        this.x = new Float32Array(maximo);
+        this.y = new Float32Array(maximo);
+        this.activo = new Uint8Array(maximo);
+        this._buf = new Float32Array(5);
+    }
+
+    _copiarSlot(dest, orig) {
+        this.x[dest]      = this.x[orig];
+        this.y[dest]      = this.y[orig];
+        this.activo[dest] = this.activo[orig];
+    }
+
+    eliminar(i) {
+        const ultimo = this.count - 1;
+        if (i !== ultimo) this._copiarSlot(i, ultimo);
+        this.count--;
+    }
+
+    aplicarCulling() {
+        const { x, y, activo, count } = this;
+        for (let i = 0; i < count; i++) {
+            activo[i] = true 
+        }
+    }
+
+    colisionarConJugador(jugador, radio) {
+        const { x, y, count } = this;
+        const buf = this._buf;
+        for (let i = 0; i < count; i++) {
+            buf[0] = x[i]; buf[1] = y[i]; buf[2] = 0, buf[3]= 32, buf[4] = 32;
+          datosJugador[0] = jugador.x
+          datosJugador[1]= jugador.y
+          
+         return
+
+let col = colision(datosJugador, buf, RESPUESTA_COLISION3)
+          
+            if (col) {
+            
+              
+              jugador.x += RESPUESTA_COLISION3[0]
+              jugador.y += RESPUESTA_COLISION3[1]
+              jugador.vy = -4
+              this.eliminar(i)
+            }
+        }
+    }
+}
+
+class Zombies extends GestorEntidades {
+    constructor(maximo = 100) {
+        super(maximo);
+        this.vida        = new Float32Array(maximo);
+        this.vx          = new Float32Array(maximo);
+        this.vy          = new Float32Array(maximo);
+        this.tipo        = new Uint8Array(maximo);
+
+        
+        this.animID      = new Uint16Array(maximo);
+        this.frameActual = new Uint8Array(maximo);
+        this.reloj       = new Float32Array(maximo);
+        this.fx          = new Float32Array(maximo);
+        this.fy          = new Float32Array(maximo);
+        this.fw          = new Float32Array(maximo);
+        this.fh          = new Float32Array(maximo);
+    }
+
+    crear(x, y, vida, tipo, animInicial = 0) {
+        if (this.count >= this.maximo) return -1;
+        const i = this.count++;
+        this.x[i] = x; this.y[i] = y;
+        this.vida[i] = vida;
+        this.tipo[i] = tipo;
+        this.vx[i] = 0; this.vy[i] = 0;
+        this.activo[i] = 1;
+
+        this.animID[i]      = animInicial;
+        this.frameActual[i] = 0;
+        this.reloj[i]       = 0;
+        this.fx[i]         = 0;
+        this.fy[i]         = 0;
+        this.fw[i]         = 0;
+        this.fh[i]         = 0;
+
+        return i;
+    }
+
+    _copiarSlot(dest, orig) {
+        super._copiarSlot(dest, orig);
+        this.vida[dest]        = this.vida[orig];
+        this.vx[dest]          = this.vx[orig];
+        this.vy[dest]          = this.vy[orig];
+        this.tipo[dest]        = this.tipo[orig];
+        this.animID[dest]      = this.animID[orig];
+        this.frameActual[dest] = this.frameActual[orig];
+        this.reloj[dest]       = this.reloj[orig];
+        this.fx[dest]          = this.fx[orig];
+        this.fy[dest]          = this.fy[orig];
+        this.fw[dest]          = this.fw[orig];
+        this.fh[dest]          = this.fh[orig];
+    }
+
+    integrarPosicion(dt) {
+        const { x, y, vx, vy, count } = this;
+        for (let i = 0; i < count; i++) {
+            x[i] += vx[i] * dt;
+            y[i] += vy[i] * dt;
+        }
+    }
+
+    actualizarVida() {
+        for (let i = this.count - 1; i >= 0; i--) {
+            if (this.vida[i] <= 0) this.eliminar(i);
+        }
+    }
+
+    animar(dt) {
+        const { animID, frameActual, reloj, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            animarEntidad(animID, frameActual, reloj, fx, fy, fw, fh, i, dt);
+        }
+    }
+
+    update(dt, jugador) {
+        this.integrarPosicion(dt);
+        this.actualizarVida();
+        this.aplicarCulling();
+        this.colisionarConJugador(jugador, 18);
+        this.animar(dt);
+    }
+
+    renderTodos(sprites) {
+        const { x, y, activo, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            if (!activo[i]) continue;
+            sprites.agregar(
+                x[i], y[i],
+                fw[i] * 2, fh[i] * 2,
+                fx[i], fy[i],
+                fw[i], fh[i],
+                0, CAPA_CUERPOS, ATLAS_ENTIDADES
+            );
+        }
+    }
+}
+
+function animarEntidad(animID, frameActual, reloj, fx, fy, fw, fh, i) {
+    const animActual = ANIMACIONES.datos[animID[i]];
+    if (!animActual || animActual.duracion <= 0) return;
+
+    const totalFrames = animActual.fnum.length;
+    const duracion = animActual.duracion;
+
+    if (totalFrames > 1) {
+        reloj[i] += DT_FIJO;
+        while (reloj[i] >= duracion) {
+            reloj[i] -= duracion;
+            let frame = frameActual[i] + 1;
+            if (frame >= totalFrames) {
+                frame = animActual.bucle ? 0 : totalFrames - 1;
+            }
+            frameActual[i] = frame;
+        }
+    }
+
+    const frame = animActual.fnum[frameActual[i]];
+    const nfa = animActual.numFramesAncho;
+    fx[i] = (frame % nfa) * animActual.fw;
+    fy[i] = Math.floor(frame / nfa) * animActual.fh;
+    fw[i] = animActual.fw;
+    fh[i] = animActual.fh;
+}
+
+function reproducirAnimacion(animClave, animID, frameActual, reloj, i) {
+    const nuevaAnim = ANIMACIONES.claves[animClave];
+    if (animID[i] === nuevaAnim) return;
+    animID[i] = nuevaAnim;
+    frameActual[i] = 0;
+    reloj[i] = 0;
+}
+
+
+class Cierras extends GestorEntidades {
+    constructor(maximo = 50) {
+        super(maximo);
+        this.rotacion    = new Float32Array(maximo);
+        this.velRotacion = new Float32Array(maximo);
+        this.vx          = new Float32Array(maximo);
+        this.vy          = new Float32Array(maximo);
+        this.tipo        = new Uint8Array(maximo);
+
+        
+        this.animID      = new Uint16Array(maximo);
+        this.frameActual = new Uint8Array(maximo);
+        this.reloj       = new Float32Array(maximo);
+        this.fx          = new Float32Array(maximo);
+        this.fy          = new Float32Array(maximo);
+        this.fw          = new Float32Array(maximo);
+        this.fh          = new Float32Array(maximo);
+    }
+
+    crear(x, y, tipo, velRotacion) {
+        if (this.count >= this.maximo) return -1;
+        const i = this.count++;
+        this.x[i] = x; this.y[i] = y;
+       
+      this.velRotacion[i] = velRotacion;
+        this.rotacion[i] = 0;
+    
+      
+      this.tipo[i] = tipo;
+        this.vx[i] = 0; this.vy[i] = 0;
+        this.activo[i] = 1;
+
+        this.animID[i]      = 0;
+        this.frameActual[i] = 0;
+        this.reloj[i]       = 0;
+        this.fx[i]         = 0;
+        this.fy[i]         = 0;
+        this.fw[i]         = 0;
+        this.fh[i]         = 0;
+
+        return i;
+    }
+
+    _copiarSlot(dest, orig) {
+        super._copiarSlot(dest, orig);
+        this.vida[dest]        = this.vida[orig];
+        this.vx[dest]          = this.vx[orig];
+        this.vy[dest]          = this.vy[orig];
+        this.tipo[dest]        = this.tipo[orig];
+        this.animID[dest]      = this.animID[orig];
+        this.frameActual[dest] = this.frameActual[orig];
+        this.reloj[dest]       = this.reloj[orig];
+        this.fx[dest]          = this.fx[orig];
+        this.fy[dest]          = this.fy[orig];
+        this.fw[dest]          = this.fw[orig];
+        this.fh[dest]          = this.fh[orig];
+    }
+
+    integrarPosicion(dt) {
+        const { x, y, vx, vy, count } = this;
+        for (let i = 0; i < count; i++) {
+            x[i] += vx[i] * dt;
+            y[i] += vy[i] * dt;
+           this.rotacion[i]+= this.velRotacion[i]
+        }
+    }
+
+    
+
+    animar(dt) {
+        const { animID, frameActual, reloj, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            animarEntidad(animID, frameActual, reloj, fx, fy, fw, fh, i, dt);
+        }
+    }
+
+    cyclo(dt) {
+      
+        this.integrarPosicion(DT_FIJO);
+        
+        this.aplicarCulling();
+        this.colisionarConJugador(jugador, 18);
+        this.animar(DT_FIJO);
+    }
+
+    renderTodos(sprites) {
+        const { x, y, activo, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            if (!activo[i]) continue;
+            
+
+
+const enemigo = {
+  sprite: {
+  id: 0,
+  animID: 0,
+frameActual: 0,
+reloj: 0,
+  dirX: 1,
+  centroX: .5,
+  centroY: .5,
+  x:16,
+  y:16,
+    h:32,
+    w:32,
+  fx:0,
+  fy:0,
+  fw:32,
+  fh:32,
+  }
+}
+
+          enemigo.sprite.id = buscarIDRecurso('cierra')
+
+          
+          
+gestorSprites.agregar(
+  enemigo.sprite.id,
+        x[i]+enemigo.sprite.x, y[i]+enemigo.sprite.y,
+        enemigo.sprite.w*2, enemigo.sprite.h*2,
+        enemigo.sprite.fx, enemigo.sprite.fy, enemigo.sprite.fw, enemigo.sprite.fh,enemigo.sprite.centroX,enemigo.sprite.centroY,
+        0,enemigo.sprite.dirX,this.rotacion[i]
+    );
+
+          DEBUG_COLISION.push({
+    x:x[i],
+    y:y[i],
+    ancho:enemigo.sprite.w,
+    alto:enemigo.sprite.h,
+  color: '#f00'
+  })
+
+          
+        }
+    }
+}
+
+
+
+
+const CIERRAS = new Cierras(50)
+
+const TIPOS_ENEMIGOS = {
+  SOLIDO: {
+    w: 16,
+    h: 16,
+    atlas: 'enemigoSolido',
+    sprite: {
+  id: 0,
+  animID: 0,
+frameActual: 0,
+reloj: 0,
+  dirX: 1,
+  centroX: .5,
+  centroY: .5,
+  x:16,
+  y:16,
+    h:32,
+    w:32,
+  fx:0,
+  fy:0,
+  fw:32,
+  fh:32,
+  }
+  }
+} 
+
+class Enemigos extends GestorEntidades {
+    constructor(maximo = 50) {
+        super(maximo);
+        this.rotacion    = new Float32Array(maximo);
+        this.velRotacion = new Float32Array(maximo);
+        this.vx          = new Float32Array(maximo);
+        this.vy          = new Float32Array(maximo);
+        this.ancho          = new Float32Array(maximo);
+        this.alto          = new Float32Array(maximo);
+  
+      this.tipo        = new Uint8Array(maximo);
+    
+      this.estado        = new Uint8Array(maximo);
+   
+      this.fase        = new Uint8Array(maximo);
+
+this.fases = Object.freeze({
+  FASE1 :0,
+  FASE2 :1
+})
+      
+        
+        this.animID      = new Uint16Array(maximo);
+        this.frameActual = new Uint8Array(maximo);
+        this.reloj       = new Float32Array(maximo);
+        this.fx          = new Float32Array(maximo);
+        this.fy          = new Float32Array(maximo);
+        this.fw          = new Float32Array(maximo);
+        this.fh          = new Float32Array(maximo);
+    }
+
+    crear(x, y, tipo) {
+
+
+
+      
+        if (this.count >= this.maximo) return -1;
+        const i = this.count++;
+        this.x[i] = x; this.y[i] = y;
+       
+      this.velRotacion[i] = velRotacion;
+        this.rotacion[i] = 0;
+    
+      
+      this.tipo[i] = tipo;
+        this.vx[i] = 0; this.vy[i] = 0;
+        
+        this.ancho[i] = 16; 
+      this.alto[i] = 16;
+  
+      this.fase[i] = 0;
+      
+      this.activo[i] = 1;
+
+        this.animID[i]      = 0;
+        this.frameActual[i] = 0;
+        this.reloj[i]       = 0;
+        this.fx[i]         = 0;
+        this.fy[i]         = 0;
+        this.fw[i]         = 0;
+        this.fh[i]         = 0;
+
+        return i;
+    }
+
+    _copiarSlot(dest, orig) {
+        super._copiarSlot(dest, orig);
+      return
+        this.vida[dest]        = this.vida[orig];
+        this.vx[dest]          = this.vx[orig];
+        this.vy[dest]          = this.vy[orig];
+        this.tipo[dest]        = this.tipo[orig];
+        this.animID[dest]      = this.animID[orig];
+        this.frameActual[dest] = this.frameActual[orig];
+        this.reloj[dest]       = this.reloj[orig];
+        this.fx[dest]          = this.fx[orig];
+        this.fy[dest]          = this.fy[orig];
+        this.fw[dest]          = this.fw[orig];
+        this.fh[dest]          = this.fh[orig];
+    }
+
+    integrarPosicion(dt) {
+        const { x, y, vx, vy, count } = this;
+        for (let i = 0; i < count; i++) {
+            x[i] += vx[i] * dt;
+            y[i] += vy[i] * dt;
+           this.rotacion[i]+= this.velRotacion[i]
+        }
+    }
+
+    
+
+    animar(dt) {
+        const { animID, frameActual, reloj, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            animarEntidad(animID, frameActual, reloj, fx, fy, fw, fh, i, dt);
+        }
+    }
+
+integrarPosicion(dt) {
+        const { x, y, vx, vy, count } = this;
+        for (let i = 0; i < count; i++) 
+  {
+    
+  this.vy[i] += 0.2
+
+
+    
+ 
+ 
+ 
+  
+
+  const pasoMax = Math.max(1, Math.floor(Math.min(this.ancho[i], this.alto[i]) * 0.5)); 
+
+  
+  let restanteX = this.vx[i];
+  while (Math.abs(restanteX) > 0) {
+    const pasoX = Math.abs(restanteX) > pasoMax ? Math.sign(restanteX) * pasoMax : restanteX;
+    const pruebaX = this.x[i] + pasoX;
+    const tilePosX = colisionTileMap(pruebaX, this.y[i], this.ancho[i], this.alto[i]);
+    const tileIDX = getTileID(tilePosX);
+
+    if (tileIDX) {
+      this.vx[i] = 0;
+   
+      break; 
+    }
+
+    this.x[i] = pruebaX;
+    restanteX -= pasoX;
+  }
+
+  
+  let restanteY = this.vy[i];
+  while (Math.abs(restanteY) > 0) {
+    const pasoY = Math.abs(restanteY) > pasoMax ? Math.sign(restanteY) * pasoMax : restanteY;
+    const pruebaY = this.y[i] + pasoY;
+    const tilePosY = colisionTileMap(this.x[i], pruebaY, this.ancho[i], this.alto[i]);
+    const tileIDY = getTileID(tilePosY);
+
+    if (tileIDY) {
+      if (this.vy[i] > 0) {
+        
+        this.vy[i] = 0;
+      } else if (this.vy[i] < 0) {
+        this.vy[i] = 2;
+      }
+   
+      break; 
+    }
+
+    this.y[i] = pruebaY;
+    restanteY -= pasoY;
+  }
+
+  this.x[i] = this.x[i] | 0;
+  this.y[i] = this.y[i] | 0;
+}
+      
+    }
+  
+  
+    cyclo(dt) {
+
+
+      
+        this.integrarPosicion(DT_FIJO);
+        
+        this.aplicarCulling();
+        this.colisionarConJugador(jugador, 18);
+        this.animar(DT_FIJO);
+    }
+
+    renderTodos(sprites) {
+        const { x, y, activo, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            if (!activo[i]) continue;
+            
+
+
+const enemigo = {
+  sprite: {
+  id: 0,
+  animID: 0,
+frameActual: 0,
+reloj: 0,
+  dirX: 1,
+  centroX: .5,
+  centroY: .5,
+  x:16,
+  y:16,
+    h:32,
+    w:32,
+  fx:0,
+  fy:0,
+  fw:32,
+  fh:32,
+  }
+}
+
+          enemigo.sprite.id = buscarIDRecurso('enemigoSolido')
+
+          
+          
+gestorSprites.agregar(
+  enemigo.sprite.id,
+        x[i]+enemigo.sprite.x, y[i]+enemigo.sprite.y,
+        enemigo.sprite.w*2, enemigo.sprite.h*2,
+        enemigo.sprite.fx, enemigo.sprite.fy, enemigo.sprite.fw, enemigo.sprite.fh,enemigo.sprite.centroX,enemigo.sprite.centroY,
+        0,enemigo.sprite.dirX,this.rotacion[i]
+    );
+
+          DEBUG_COLISION.push({
+    x:x[i],
+    y:y[i],
+    ancho:enemigo.sprite.w,
+    alto:enemigo.sprite.h,
+  color: '#f00'
+  })
+
+          
+        }
+    }
+}
+
+const ENEMIGOS = new Enemigos(100)
+
+
+const MAX_GOLEMS = 50;
+
+
+const GOLEM_ESTADO = Object.freeze({
+    IDLE:      0,
+    CAMINANDO: 1,
+    ATACANDO:  2,
+    MURIENDO:  3,
+});
+
+
+const GOLEM_FASE = Object.freeze({
+    NORMAL:  0,
+    MOJADO: 1,
+});
+
+const GOLEMS = {
+    
+    x:  new Float32Array(MAX_GOLEMS),
+    y:  new Float32Array(MAX_GOLEMS),
+    vx: new Float32Array(MAX_GOLEMS),
+    vy: new Float32Array(MAX_GOLEMS),
+    dirX: new Int8Array(MAX_GOLEMS),
+
+    
+    ancho: new Float32Array(MAX_GOLEMS),
+    alto:  new Float32Array(MAX_GOLEMS),
+  
+    _buf:  new Float32Array(40),
+
+    
+    estado: new Uint8Array(MAX_GOLEMS),
+    fase:   new Uint8Array(MAX_GOLEMS),
+
+    
+    sprite: {
+        animID:      new Uint16Array(MAX_GOLEMS),
+        frameActual: new Uint8Array(MAX_GOLEMS),
+        reloj:       new Float32Array(MAX_GOLEMS),
+        fx:          new Float32Array(MAX_GOLEMS),
+        fy:          new Float32Array(MAX_GOLEMS),
+        fw:          new Float32Array(MAX_GOLEMS),
+        fh:          new Float32Array(MAX_GOLEMS),
+    },
+
+    
+activo: new Uint8Array(MAX_GOLEMS),
+    count:  0,
+    maximo: MAX_GOLEMS,
+};
+
+function crearGolem(x, y, ancho = 16, alto = 16) {
+    if (GOLEMS.count >= GOLEMS.maximo) return -1;
+    const i = GOLEMS.count++;
+
+  GOLEMS.activo[i] = 1
+  
+    GOLEMS.x[i] = x;
+    GOLEMS.y[i] = y;
+    GOLEMS.vx[i] = 0;
+    GOLEMS.vy[i] = 0;
+    GOLEMS.dirX[i] = 1;
+    GOLEMS.ancho[i] = ancho;
+    GOLEMS.alto[i] = alto;
+    GOLEMS.estado[i] = GOLEM_ESTADO.IDLE;
+    GOLEMS.fase[i] = GOLEM_FASE.NORMAL;
+
+    GOLEMS.sprite.animID[i] = 0;
+    GOLEMS.sprite.frameActual[i] = 0;
+    GOLEMS.sprite.reloj[i] = 0;
+    GOLEMS.sprite.fx[i] = 0;
+    GOLEMS.sprite.fy[i] = 0;
+    GOLEMS.sprite.fw[i] = 0;
+    GOLEMS.sprite.fh[i] = 0;
+
+  
+  
+    return i;
+}
+
+
+
+function _copiarSlo(dest, orig) {
+  GOLEMS.x[dest] = GOLEMS.x[orig];
+  GOLEMS.y[dest] = GOLEMS.y[orig];
+  GOLEMS.vx[dest] = GOLEMS.vx[orig];
+  GOLEMS.vy[dest] = GOLEMS.vy[orig];
+  GOLEMS.ancho[dest] = GOLEMS.ancho[orig];
+  GOLEMS.alto[dest] = GOLEMS.alto[orig];
+  GOLEMS.estado[dest] = GOLEMS.estado[orig];
+  GOLEMS.fase[dest] = GOLEMS.fase[orig];
+  GOLEMS.activo[dest] = GOLEMS.activo[orig];
+
+  const s = GOLEMS.sprite;
+  s.animID[dest] = s.animID[orig];
+  s.frameActual[dest] = s.frameActual[orig];
+  s.reloj[dest] = s.reloj[orig];
+  s.fx[dest] = s.fx[orig];
+  s.fy[dest] = s.fy[orig];
+  s.fw[dest] = s.fw[orig];
+  s.fh[dest] = s.fh[orig];
+}
+
+    
+function _copiarSlot(dest, orig) {
+  for (const prop in GOLEMS) {
+    if (prop === '_buf') continue;
+    const campo = GOLEMS[prop];           
+    if (ArrayBuffer.isView(campo)) {      
+      campo[dest] = campo[orig];
+    }
+    
+  }
+  
+  for (const key in GOLEMS.sprite) {
+    GOLEMS.sprite[key][dest] = GOLEMS.sprite[key][orig];
+  }
+}
+    
+
+  function  animar(sprites, count) {
+        const { animID, frameActual, reloj, fx, fy, fw, fh } = sprites;
+        for (let i = 0; i < count; i++) {
+            animarEntidad(animID, frameActual, reloj, fx, fy, fw, fh, i, DT_FIJO);
+        }
+    }
+
+function integrarPosicion(dt) {
+        const { x, y, vx, vy, count } = GOLEMS;
+        for (let i = 0; i < count; i++) 
+  {
+    
+  GOLEMS.vy[i] += 0.2
+
+
+    
+ 
+ 
+ 
+  
+
+  const pasoMax = Math.max(1, Math.floor(Math.min(GOLEMS.ancho[i], GOLEMS.alto[i]) * 0.5)); 
+
+  
+  let restanteX = GOLEMS.vx[i];
+  while (Math.abs(restanteX) > 0) {
+    const pasoX = Math.abs(restanteX) > pasoMax ? Math.sign(restanteX) * pasoMax : restanteX;
+    const pruebaX = GOLEMS.x[i] + pasoX;
+    const tilePosX = colisionTileMap(pruebaX, GOLEMS.y[i], GOLEMS.ancho[i], GOLEMS.alto[i]);
+    const tileIDX = getTileID(tilePosX);
+
+    if (tileIDX) {
+      GOLEMS.vx[i] = 0;
+   
+      break; 
+    }
+
+    GOLEMS.x[i] = pruebaX;
+    restanteX -= pasoX;
+  }
+
+  
+  let restanteY = GOLEMS.vy[i];
+  while (Math.abs(restanteY) > 0) {
+    const pasoY = Math.abs(restanteY) > pasoMax ? Math.sign(restanteY) * pasoMax : restanteY;
+    const pruebaY = GOLEMS.y[i] + pasoY;
+    const tilePosY = colisionTileMap(GOLEMS.x[i], pruebaY, GOLEMS.ancho[i], GOLEMS.alto[i]);
+    const tileIDY = getTileID(tilePosY);
+
+    if (tileIDY) {
+      if (GOLEMS.vy[i] > 0) {
+        
+        GOLEMS.vy[i] = 0;
+      } else if (GOLEMS.vy[i] < 0) {
+        GOLEMS.vy[i] = 2;
+      }
+   
+      break; 
+    }
+
+    GOLEMS.y[i] = pruebaY;
+    restanteY -= pasoY;
+  }
+
+  GOLEMS.x[i] = GOLEMS.x[i] | 0;
+  GOLEMS.y[i] = GOLEMS.y[i] | 0;
+}
+      
+    }
+
+function eliminar(i) {
+        const ultimo = GOLEMS.count - 1;
+        if (i !== ultimo) _copiarSlot(i, ultimo);
+        GOLEMS.count--;
+    }
+
+function colisionarConJugador(jugador, radio) {
+        const { x, y, ancho, alto, count } = GOLEMS;
+        
+        for (let i = 0; i < count; i++) {
+            
+
+  agregarColision(i, COLISION_ID.GOLEM,
+                  x[i], y[i], 
+                ancho[i],alto[i]
+                 )
+
+               
+        }
+    }
+
+  
+ function cycloGolems(dt) {
+
+   
+
+
+   
+      IAGolems() 
+        integrarPosicion(DT_FIJO);
+        
+      
+
+
+   
+   
+       colisionarConJugador(jugador, 18);
+        animar(GOLEMS.sprite, GOLEMS.count);
+
+   
+   
+   
+ 
+   }
+
+function IAGolems() {
+const { x, y, vx, vy,activo, count } = GOLEMS;
+        for (let i = 0; i < count; i++) {
+            if (!activo[i]) continue;
+   
+          let pruebaX = GOLEMS.x[i] + 8
+    let tilePosX = colisionTileMap(pruebaX, GOLEMS.y[i], GOLEMS.ancho[i], GOLEMS.alto[i])
+if(tilePosX) GOLEMS.dirX[i] =-1
+
+          
+          tilePosX= null
+          pruebaX = GOLEMS.x[i]  - 8;
+          tilePosX = colisionTileMap(pruebaX, GOLEMS.y[i], GOLEMS.ancho[i], GOLEMS.alto[i])
+
+if(tilePosX) GOLEMS.dirX[i] =1
+
+        
+
+vx[i] = limitMinMax(vx[i] + (0.1* GOLEMS.dirX[i]),-2,2)
+  
+          
+
+      
+        }
+}
+
+function    renderGolems() {
+  
+        const { x, y, activo, fx, fy, fw, fh, count } = GOLEMS;
+        for (let i = 0; i < count; i++) {
+            if (!activo[i]) continue;
+            
+
+
+const GOLE = {
+  sprite: {
+  id: 0,
+  animID: 0,
+frameActual: 0,
+reloj: 0,
+  dirX: 1,
+  centroX: .5,
+  centroY: .5,
+  x:16,
+  y:16,
+    h:16,
+    w:16,
+  fx:0,
+  fy:0,
+  fw:32,
+  fh:32,
+  }
+}
+
+          GOLE.sprite.id = buscarIDRecurso('enemigoSolido')
+
+          
+          
+gestorSprites.agregar(
+  GOLE.sprite.id,
+        GOLEMS.x[i]+GOLE.sprite.x, GOLEMS.y[i]+GOLE.sprite.y,
+        GOLE.sprite.w*2, GOLE.sprite.h*2,
+        GOLE.sprite.fx, GOLE.sprite.fy, GOLE.sprite.fw, GOLE.sprite.fh,GOLE.sprite.centroX,GOLE.sprite.centroY,
+        0,GOLE.sprite.dirX,0
+    );
+continue
+          DEBUG_COLISION.push({
+    x:x[i],
+    y:y[i],
+    ancho:GOLE.sprite.w,
+    alto:GOLE.sprite.h,
+  color: '#f00'
+  })
+
+          
+        }
+    }
+
+const MAX_COLISIONES = 500;
+
+const COLISION_ID = Object.freeze({
+    JUGADOR:   0,
+    PROYECTIL: 1,
+    GOLEM:     2,
+    OBJETO:     3
+});
+
+const COLISIONES = {
+  indice:    new Uint8Array(MAX_COLISIONES),
+    id:    new Uint8Array(MAX_COLISIONES),    
+    x:     new Float32Array(MAX_COLISIONES),
+    y:     new Float32Array(MAX_COLISIONES),
+    ancho: new Float32Array(MAX_COLISIONES),
+    alto:  new Float32Array(MAX_COLISIONES),
+    count:  0,
+    maximo: MAX_COLISIONES,
+};
+
+
+const RESPUESTA = new Float32Array(2);
+
+function agregarColision(indice, id, x, y, ancho, alto) {
+    if (COLISIONES.count >= COLISIONES.maximo) {
+        
+        return -1;
+    }
+    const i = COLISIONES.count++;
+  COLISIONES.indice[i]    = indice;
+    COLISIONES.id[i]    = id;    
+    COLISIONES.x[i]     = x;
+    COLISIONES.y[i]     = y;
+    COLISIONES.ancho[i] = ancho;
+    COLISIONES.alto[i]  = alto;
+    return i;
+}
+
+
+function resetColisiones() {
+    COLISIONES.count = 0;
+}
+
+
+function cycloColisiones() {
+    const { id, x, y, ancho, alto, count } = COLISIONES;
+
+    for (let i = 0; i < count; i++) {
+        const xi = x[i], yi = y[i], wi = ancho[i], hi = alto[i];
+        const idi = id[i];
+
+        for (let j = 0; j < count; j++) {
+            const idj = id[j];
+
+          if(idi === idj) continue
+          
+
+            
+            if (xi + wi <= x[j]) continue;
+            if (x[j] + ancho[j] <= xi) continue;
+            if (yi + hi <= y[j]) continue;
+            if (y[j] + alto[j] <= yi) continue;
+      
+          const esJugGolem =
+                (idi === COLISION_ID.JUGADOR   && idj === COLISION_ID.GOLEM) ||
+                (idi === COLISION_ID.GOLEM && idj === COLISION_ID.JUGADOR);
+
+            if (esJugGolem) onColisionJugadorGolem(i, j);;
+
+          const esJugObjeto =
+                (idi === COLISION_ID.JUGADOR   && idj === COLISION_ID.OBJETO) ||
+                (idi === COLISION_ID.OBJETO && idj === COLISION_ID.JUGADOR);
+
+            if (esJugObjeto) onColisionJugadorObjeto(i, j);;
+   
+        }
+    }
+
+  
+  for (let i = 0; i < COLISIONES.count; i++) {
+    DEBUG_COLISION.push({
+    x:x[i],
+    y:y[i],
+    ancho:ancho[i],
+    alto:alto[i],
+  color: '#fff'
+  })
+  }
+ 
+  
+resetColisiones()  
+}
+
+function onColisionJugadorProyectil(i, j) {
+    
+    const idxJugador   = COLISIONES.id[i] === COLISION_ID.JUGADOR ? i : j;
+    const idxProyectil = COLISIONES.id[i] === COLISION_ID.PROYECTIL ? i : j;
+
+
+  if((COLISIONES.y[idxJugador] + (COLISIONES.alto[idxJugador]/3)) < COLISIONES.y[idxProyectil])  {
+          
+            
+              jugador.vy = -4
+            eliminar(COLISIONES.indice[idxProyectil])
+            
+          }   
+      
+              else {
+              muerteJugador(172,270)
+              }
+
+
+  
+    
+    
+    
+
+    
+    
+}
+
+
+function onColisionJugadorGolem(i, j) {
+    
+    const idxJugador   = COLISIONES.id[i] === COLISION_ID.JUGADOR ? i : j;
+    const idxGolem = COLISIONES.id[i] === COLISION_ID.PROYECTIL ? i : j;
+
+const indice_golem = COLISIONES.indice[idxGolem]
+  
+if(GOLEMS.fase[indice_golem] === GOLEM_FASE.NORMAL) {
+
+  if(COLISIONES.x[idxJugador] < COLISIONES.x[idxGolem]) golpeJugador(-1) 
+ else if(COLISIONES.x[idxJugador] > COLISIONES.x[idxGolem]) golpeJugador(1) 
+  
+} 
+else if(GOLEMS.fase[indice_golem] === GOLEM_FASE.MOJADO) {
+
+if((COLISIONES.y[idxJugador] + (COLISIONES.alto[idxJugador]/3)) < COLISIONES.y[idxGolem])  {
+          
+            
+              jugador.vy = -4
+            eliminar(indice_golem)
+            
+          }   
+      
+              else {
+                jugador.vy = -4
+                jugador.vx = -4
+             
+              }
+
+   
+ } 
+  
+}
+
+const COLA_TEXTOS = new Map()
+
+function onColisionJugadorObjeto(i, j) {
+    
+    const idxJugador   = COLISIONES.id[i] === COLISION_ID.JUGADOR ? i : j;
+    const idxObjeto = COLISIONES.id[i] === COLISION_ID.OBJETO ? i : j;
+
+
+  
+const indice_objeto = COLISIONES.indice[idxObjeto]
+
+  if(OBJETOS.id[indice_objeto] === OBJETOS_ID.LLAVE) {
+    if(!jugadorLlave) repSonido(SONIDO_ATENCION)
+    OBJETOS.ancladoAJugador[indice_objeto] = 1
+    jugadorLlave = 1
+    
+  }
+  if(OBJETOS.id[indice_objeto] === OBJETOS_ID.PUERTA) {
+ 
+   if(jugadorLlave) {
+     siguienteNivel()
+   } else {
+     
+     COLA_TEXTOS.set('YOU NEED THE *EYE* TO ADVANCE"',[((ANCHO/2)/ANCHO)*canvas.width,
+                      ((ALTO-70)/ALTO)*canvas.height])  
+   }
+    
+  }
+  if(
+    OBJETOS.id[indice_objeto] === OBJETOS_ID.CARTEL ||
+    OBJETOS.id[indice_objeto] === OBJETOS_ID.CARTELARR ||
+    OBJETOS.id[indice_objeto] === OBJETOS_ID.CARTELAB||
+    OBJETOS.id[indice_objeto] === OBJETOS_ID.CARTELIZQ
+    ) {
+  
+
+    const textoID = OBJETOS.textoID[indice_objeto]
+    if(textoID === 0) return
+
+    const texto = TEXTOS_DATOS[textoID]
+   
+    BOTONES_UI.dy[botonesUi.bX] = 180/ALTO
+BOTONES_UI.dy[botonesUi.bZ] = 180/ALTO
+BOTONES_UI.dy[botonesUi.fD] = 180/ALTO
+BOTONES_UI.dy[botonesUi.fI] = 180/ALTO
+BOTONES_UI.dy[botonesUi.fAb] = 180/ALTO
+BOTONES_UI.dy[botonesUi.fArr] = 100/ALTO
+
+if(textoID === 1) {
+  camaraZoom(1.2)
+  asignarOjetivoCamara2D(260,270) 
+  BOTONES_UI_DATOS[BOTONES_UI_ID.BOTON_SALTO].sprite.alfa = 1
+}  
+if(textoID === 2) {
+  camaraZoom(1.2)
+  asignarOjetivoCamara2D(678,170) 
+  BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ABAJO].sprite.alfa = 1
+BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ARRIBA].sprite.alfa = 1
+
+}
+if(textoID === 3) {
+  camaraZoom(1.2)
+  asignarOjetivoCamara2D(886,270) 
+  BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ABAJO].sprite.alfa = 1
+BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ARRIBA].sprite.alfa = 1
+BOTONES_UI_DATOS[BOTONES_UI_ID.BOTON_SALTO].sprite.alfa = 1
+
+}
+if(textoID === 4) {
+  camaraZoom(1.2)
+  asignarOjetivoCamara2D(240,492) 
+  BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ABAJO].sprite.alfa = 1
+BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ARRIBA].sprite.alfa = 1
+  BOTONES_UI_DATOS[BOTONES_UI_ID.BOTON_ACCION].sprite.alfa = 1
+
+}
+
+    
+
+    
+if(COLA_TEXTOS[texto]) return
+    
+COLA_TEXTOS.set(texto,[((ANCHO/2)/ANCHO)*canvas.width,
+                      ((ALTO-70)/ALTO)*canvas.height])
+       
+    
+  }
+ 
+}
+
+
+const TIPO_PROYECTILES = {
+  jugador: {
+    id: 0,
+    atlas: 'jugadorProyectil',
+    velocidad: 4,
+    angulo: -.2,
+    gravedad: 0.1,
+    ancho: 8,
+    alto: 8,
+  }
+}
+
+
+
+class Proyectiles extends GestorEntidades {
+    constructor(maximo = 50) {
+        super(maximo);
+        
+        this.vx          = new Float32Array(maximo);
+        this.vy          = new Float32Array(maximo);
+   
+      this.ancho          = new Float32Array(maximo);
+      this.alto          = new Float32Array(maximo);
+      
+      this.gravedad          = new Float32Array(maximo);
+  
+      this.rotacion          = new Float32Array(maximo);
+      
+      this.atlasID        = new Uint8Array(maximo);
+
+      this.dirX        = new Int8Array(maximo);
+            
+      this.id        = new Uint8Array(maximo);
+      
+        
+        this.animID      = new Uint16Array(maximo);
+        this.frameActual = new Uint8Array(maximo);
+        this.reloj       = new Float32Array(maximo);
+        this.fx          = new Float32Array(maximo);
+        this.fy          = new Float32Array(maximo);
+        this.fw          = new Float32Array(maximo);
+        this.fh          = new Float32Array(maximo);
+    }
+
+    crear(x, y, dx, tipo) {
+        if (this.count >= this.maximo) return -1;
+        const i = this.count++;
+      
+      const tipoProyectil = TIPO_PROYECTILES[tipo]
+      
+      this.x[i] = x; 
+      this.y[i] = y;
+   
+
+      const angulo =  tipoProyectil.angulo
+      
+      const velocidad = tipoProyectil.velocidad;  
+
+
+    this.vx[i] = Math.cos(angulo) * velocidad * dx;
+this.vy[i] = Math.sin(angulo) * velocidad;
+
+this.rotacion[i] = angulo
+      
+      this.ancho[i] = tipoProyectil.ancho;
+      this.alto[i] = tipoProyectil.alto;
+
+      this.gravedad[i] = tipoProyectil.gravedad
+      this.atlasID[i] = buscarIDRecurso(tipoProyectil.atlas)
+    
+      
+      this.id[i] = tipoProyectil.id;
+    
+      this.dirX[i] = dx;
+        
+        this.activo[i] = 1;
+
+        this.animID[i]      = 0;
+        this.frameActual[i] = 0;
+        this.reloj[i]       = 0;
+        this.fx[i]         = 0;
+        this.fy[i]         = 0;
+        this.fw[i]         = 0;
+        this.fh[i]         = 0;
+
+        return i;
+    }
+
+    _copiarSlot(dest, orig) {
+        super._copiarSlot(dest, orig);
+        this.x[dest]           = this.x[orig];
+        this.y[dest]           = this.y[orig];
+        this.vx[dest]          = this.vx[orig];
+        this.vy[dest]          = this.vy[orig];
+        this.ancho[dest]       = this.ancho[orig];
+        this.alto[dest]        = this.alto[orig];
+        this.gravedad[dest]    = this.gravedad[orig];
+        this.atlasID[dest]     = this.atlasID[orig];
+        this.id[dest]          = this.id[orig];
+        this.activo[dest]      = this.activo[orig];
+        this.animID[dest]      = this.animID[orig];
+        this.frameActual[dest] = this.frameActual[orig];
+        this.reloj[dest]       = this.reloj[orig];
+        this.fx[dest]          = this.fx[orig];
+        this.fy[dest]          = this.fy[orig];
+        this.fw[dest]          = this.fw[orig];
+        this.fh[dest]          = this.fh[orig];
+      this.rotacion[dest] = this.rotacion[orig];
+this.dirX[dest]     = this.dirX[orig];
+    }
+
+colisionarConJugador(jugador, radio) {
+        const { x, y, count } = this;
+        const buf = this._buf;
+        for (let i = 0; i < count; i++) {
+            buf[0] = x[i]; buf[1] = y[i]; buf[2] = 0, buf[3]= 32, buf[4] = 32;
+          datosJugador[0] = this.x
+          datosJugador[1]= this.y
+          
+         
+
+let col = colision(datosJugador, buf, RESPUESTA_COLISION3)
+          
+            if (col) {
+            
+              
+         
+          
+          
+            
+            }
+        }
+    }
+  
+    integrarPosicion(dt) {
+        const { x, y, vx, vy, count } = this;
+        for (let i = 0; i < count; i++) 
+  {
+    
+  this.vy[i] += this.gravedad[i]
+
+
+    
+    this.rotacion[i]  = Math.atan2(this.vy[i]*this.dirX[i], this.vx[i]*this.dirX[i]);
+ 
+ 
+  
+
+  const pasoMax = Math.max(1, Math.floor(Math.min(this.ancho[i], this.alto[i]) * 0.5)); 
+
+  
+  let restanteX = this.vx[i];
+  while (Math.abs(restanteX) > 0) {
+    const pasoX = Math.abs(restanteX) > pasoMax ? Math.sign(restanteX) * pasoMax : restanteX;
+    const pruebaX = this.x[i] + pasoX;
+    const tilePosX = colisionTileMap(pruebaX, this.y[i], this.ancho[i], this.alto[i]);
+    const tileIDX = getTileID(tilePosX);
+
+    if (tileIDX) {
+      this.vx[i] = 0;
+      this.eliminar(i)
+      break; 
+    }
+
+    this.x[i] = pruebaX;
+    restanteX -= pasoX;
+  }
+
+  
+  let restanteY = this.vy[i];
+  while (Math.abs(restanteY) > 0) {
+    const pasoY = Math.abs(restanteY) > pasoMax ? Math.sign(restanteY) * pasoMax : restanteY;
+    const pruebaY = this.y[i] + pasoY;
+    const tilePosY = colisionTileMap(this.x[i], pruebaY, this.ancho[i], this.alto[i]);
+    const tileIDY = getTileID(tilePosY);
+
+    if (tileIDY) {
+      if (this.vy[i] > 0) {
+        
+        this.vy[i] = 0;
+      } else if (this.vy[i] < 0) {
+        this.vy[i] = 2;
+      }
+      this.eliminar(i)
+      break; 
+    }
+
+    this.y[i] = pruebaY;
+    restanteY -= pasoY;
+  }
+
+  this.x[i] = this.x[i] | 0;
+  this.y[i] = this.y[i] | 0;
+}
+      
+    }
+  
+    animar(dt) {
+        const { animID, frameActual, reloj, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            animarEntidad(animID, frameActual, reloj, fx, fy, fw, fh, i, dt);
+        }
+    }
+
+    cyclo(dt) {
+      
+        this.integrarPosicion(DT_FIJO);
+        
+        this.aplicarCulling();
+        this.colisionarConJugador(jugador, 18);
+        this.animar(DT_FIJO);
+
+      this.renderTodos()
+      
+    }
+
+    renderTodos(sprites) {
+      
+        const { x, y, activo, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            if (!activo[i]) continue;
+            
+
+
+const enemigo = {
+  sprite: {
+  id: 0,
+  animID: 0,
+frameActual: 0,
+reloj: 0,
+  dirX: 1,
+  centroX: .5,
+  centroY: .5,
+  x:16,
+  y:16,
+    h:32,
+    w:32,
+  fx:0,
+  fy:0,
+  fw:32,
+  fh:32,
+  }
+}
+
+          enemigo.sprite.id = buscarIDRecurso('jugadorProyectil')
+
+          
+          
+gestorSprites.agregar(
+  enemigo.sprite.id,
+        x[i]+enemigo.sprite.x, y[i]+enemigo.sprite.y,
+        enemigo.sprite.w*2, enemigo.sprite.h*2,
+        enemigo.sprite.fx, enemigo.sprite.fy, enemigo.sprite.fw, enemigo.sprite.fh,enemigo.sprite.centroX,enemigo.sprite.centroY,
+        0,this.dirX[i],this.rotacion[i]
+    );
+
+          DEBUG_COLISION.push({
+    x:x[i],
+    y:y[i],
+    ancho:enemigo.sprite.w,
+    alto:enemigo.sprite.h,
+  color: '#f00'
+  })
+
+          
+        }
+    }
+}
+
+const PROYECTILES = new Proyectiles(1000)
+
+
+const VFX_DATOS = {
+  particula: {
+    w: 6, h: 6, atlas: 'particula', ancladoJugador: false
+  },
+  particulaRoca: {
+    w: 8, h: 8, fw: 8, fh: 8, atlas: 'particulaRoca', ancladoJugador: false
+  },
+  accionVfx: {
+    w: 16, h: 16, atlas: 'accionVfx', animacion:'accionVfx', ancladoJugador: true, vida: 2
+  },
+  jMuerteVfx: {
+    w: 18, h: 18, atlas: 'muerteVFX', animacion:'jugadorMuerte',  ancladoJugador: false, vida: 2
+  }
+};
+
+class VFX {
+  constructor(maximo) {
+    this.maximo = maximo;
+    this.count = 0;
+    this.x = new Float32Array(maximo);
+    this.y = new Float32Array(maximo);
+    this.vx = new Float32Array(maximo);
+    this.vy = new Float32Array(maximo);
+    this.px = new Float32Array(maximo);
+    this.py = new Float32Array(maximo);
+    this.w = new Float32Array(maximo);
+    this.h = new Float32Array(maximo);
+    this.vida = new Float32Array(maximo);
+    this.vidaMaxima = new Float32Array(maximo);
+    this.alfa = new Float32Array(maximo);
+    this.atlasID = new Uint8Array(maximo);
+    this.ancladoJugador = new Uint8Array(maximo);
+    this.activo = new Uint8Array(maximo);
+
+
+            
+        this.animID      = new Uint16Array(maximo);
+        this.frameActual = new Uint8Array(maximo);
+        this.reloj       = new Float32Array(maximo);
+        this.fx          = new Float32Array(maximo);
+        this.fy          = new Float32Array(maximo);
+        this.fw          = new Float32Array(maximo);
+        this.fh          = new Float32Array(maximo);
+      
+  }
+
+  crearParticula(x, y, vx, vy, tipo = 'particula', vida) {
+    if (this.count >= this.maximo) return -1;
+    const i = this.count++;
+    const datos = VFX_DATOS[tipo] ?? VFX_DATOS.particula;
+
+    this.x[i] = 0;
+    this.y[i] = 0;
+
+    this.px[i] = x;
+    this.py[i] = y;
+
+    this.vx[i] = vx;
+    this.vy[i] = vy;
+
+    this.w[i] = datos.w ?? 1;
+    this.h[i] = datos.h ?? 1;
+
+    this.ancladoJugador[i] = datos.ancladoJugador ? 1 : 0;
+    this.vida[i] = datos.vida ?? vida ?? 1;
+    this.vidaMaxima[i] = this.vida[i];
+    this.alfa[i] = 1;
+    this.atlasID[i] = buscarIDRecurso(datos.atlas);
+    this.activo[i] = 1;
+
+
+    this.animID[i]      = -1;
+        this.frameActual[i] = 0;
+        this.reloj[i]       = 0;
+        this.fx[i]         = datos.fx ?? 0;
+        this.fy[i]         = datos.fy ?? 0;
+        this.fw[i]         = datos.fw ?? 3;
+        this.fh[i]         = datos.fh ?? 3;
+
+if(datos.animacion) {
+  reproducirAnimacion(datos.animacion, this.animID, this.frameActual, this.reloj, i)
+}
+    
+    
+    return i;
+  }
+
+  _copiarSlot(dest, orig) {
+    
+    this.x[dest]  = this.x[orig];
+    this.y[dest]  = this.y[orig];
+    this.vx[dest] = this.vx[orig];
+    this.vy[dest] = this.vy[orig];
+    this.px[dest] = this.px[orig];
+    this.py[dest] = this.py[orig];
+    this.w[dest]  = this.w[orig];
+    this.h[dest]  = this.h[orig];
+
+    
+    this.ancladoJugador[dest] = this.ancladoJugador[orig];
+    this.vida[dest]           = this.vida[orig];
+    this.vidaMaxima[dest]           = this.vidaMaxima[orig];
+    this.alfa[dest]           = this.alfa[orig];
+    this.atlasID[dest]        = this.atlasID[orig];
+    this.activo[dest]         = this.activo[orig];
+
+    
+    this.animID[dest]      = this.animID[orig];
+    this.frameActual[dest] = this.frameActual[orig];
+    this.reloj[dest]       = this.reloj[orig];
+
+    
+    this.fx[dest] = this.fx[orig];
+    this.fy[dest] = this.fy[orig];
+    this.fw[dest] = this.fw[orig];
+    this.fh[dest] = this.fh[orig];
+}
+
+  eliminar(i) {
+    const ultimo = this.count - 1;
+    if (i !== ultimo) this._copiarSlot(i, ultimo);
+    this.count--;
+  }
+  
+animar(dt) {
+        const { animID, frameActual, reloj, fx, fy, fw, fh, count } = this;
+        for (let i = 0; i < count; i++) {
+            animarEntidad(animID, frameActual, reloj, fx, fy, fw, fh, i);
+        }
+    }
+  
+  cyclo() {
+    const { x, y, vx, vy, px, py, vida, activo, ancladoJugador } = this;
+    const tieneJugador = typeof jugador !== 'undefined' && jugador !== null;
+
+    this.animar()
+    
+    for (let i = 0; i < this.count; i++) {
+      px[i] += vx[i];
+      py[i] += vy[i];
+
+      if (ancladoJugador[i] && tieneJugador) {
+        x[i] = jugador.x + px[i];
+        y[i] = jugador.y + py[i];
+      } else {
+        x[i] = px[i];
+        y[i] = py[i];
+      }
+
+      vida[i] -= DT_FIJO;
+
+
+
+
+const ratioVida = Math.max(0, vida[i] / this.vidaMaxima[i]);
+const inicioFade = .3; 
+
+this.alfa[i] = ratioVida < inicioFade ? ratioVida / inicioFade : 1;
+
+
+
+
+
+
+
+      
+      if (vida[i] <= 0) {
+        activo[i] = 0;
+      }
+    }
+
+    
+  for (let i = this.count - 1; i >= 0; i--) {
+  if (!activo[i]) {
+    this.eliminar(i);
+    
+    if (i < this.count && !this.activo[i]) i++; 
+  }
+}
+  
+  }
+
+  aplicarCulling() {
+    const { count } = this;
+    for (let i = 0; i < count; i++) {
+      
+    }
+  }
+
+  render() {
+    const { x, y, w, h, atlasID, activo, count } = this;
+    for (let i = 0; i < count; i++) {
+    if(!activo[i]) continue
+    
+      const dirX = this.ancladoJugador[i] ? jugador.sprite.dirX : 1
+      
+   const p = gestorSprites.agregar(
+        atlasID[i],
+        x[i], y[i],
+        w[i] * 2, h[i] * 2,
+        this.fx[i], this.fy[i], this.fw[i], this.fh[i], 0.5, 0.5,
+        0, dirX, 0
+      );
+
+
+
+gestorSprites.alfa[p] = this.alfa[i]
+
+      
+      
+      DEBUG_COLISION.push({
+        x: x[i],
+        y: y[i],
+        ancho: w[i],
+        alto: h[i],
+        color: '#0ff'
+      });
+    }
+  }
+}
+
+
+const MAX_OBJETOS = 50;
+
+const TEXTOS_DATOS = {
+  1: 'watch out there is a spike pit if you fall you will die|to cross it press the jump button or Z',
+  2: 'press the up or down arrows to switch to the gas state|in this state you will float and be able to pass through cracks |and grab the eye |with the jump button or Z you will boost downwards',
+  3: 'press the up or down arrows to switch to the liquid state|in this state you will be able to pass through the blue cracks|to pass through the cracks jump on them',
+  4: 'that is a destructible wall|switch to the solid state and press the ability button or X|with that you will be able to break fragile walls',
+}
+
+
+const OBJETOS_ID = Object.freeze({
+    LLAVE: 0,
+    PUERTA: 1,
+    CARTEL: 2,
+    CARTELARR: 3,
+    CARTELAB: 4,
+    CARTELIZQ: 5,
+});
+
+const OBJETOS_DATOS = Object.freeze({
+    [OBJETOS_ID.LLAVE]: {
+      ancho: 16,
+      alto: 16,
+
+      sprite: {
+  atlas: 'objetos',
+  animID: 0,
+capa: 1,
+        
+  centroX: .5,
+  centroY: .5,
+  x:8,
+  y:8,
+    h:16,
+    w:16,
+  fx:32,
+  fy:0,
+  fw:16,
+  fh:16,
+  }
+      
+    },
+      [OBJETOS_ID.PUERTA]: {
+      ancho: 32,
+      alto: 32,
+
+      sprite: {
+  atlas: 'objetos',
+  animID: 0,
+capa: -1,
+        
+  centroX: 0,
+  centroY: 0,
+  x:0,
+  y:0,
+    h:32,
+    w:32,
+  fx:0,
+  fy:0,
+  fw:32,
+  fh:32,
+  }
+      
+    },
+    [OBJETOS_ID.CARTEL]: {
+      ancho: 32,
+      alto: 32,
+
+      sprite: {
+  atlas: 'objetos',
+  animID: 0,
+  capa: -1,
+
+  centroX: 0,
+  centroY: 0,
+  x:0,
+  y:0,
+    h:16,
+    w:16,
+  fx:32,
+  fy:32,
+  fw:16,
+  fh:16,
+  }
+      
+    },
+    [OBJETOS_ID.CARTELARR]: {
+      ancho: 32,
+      alto: 32,
+
+      sprite: {
+  atlas: 'objetos',
+  animID: 0,
+  capa: -1,
+
+  centroX: 0,
+  centroY: 0,
+  x:0,
+  y:0,
+    h:16,
+    w:16,
+  fx:16,
+  fy:32,
+  fw:16,
+  fh:16,
+  }
+      
+    },
+    [OBJETOS_ID.CARTELAB]: {
+      ancho: 32,
+      alto: 32,
+
+      sprite: {
+  atlas: 'objetos',
+  animID: 0,
+  capa: -1,
+
+  centroX: 0,
+  centroY: 0,
+  x:0,
+  y:0,
+    h:16,
+    w:16,
+  fx:0,
+  fy:32,
+  fw:16,
+  fh:16,
+  }
+      
+    },
+    [OBJETOS_ID.CARTELIZQ]: {
+      ancho: 32,
+      alto: 32,
+
+      sprite: {
+  atlas: 'objetos',
+  animID: 0,
+  capa: -1,
+
+  centroX: 0,
+  centroY: 0,
+  x:0,
+  y:0,
+    h:16,
+    w:16,
+  fx:32,
+  fy:16,
+  fw:16,
+  fh:16,
+  }
+      
+    },
+});
+
+
+
+const OBJETOS = {
+    
+  id: new Int8Array(MAX_OBJETOS),
+  
+  textoID: new Int8Array(MAX_OBJETOS),
+  
+    x:  new Float32Array(MAX_OBJETOS),
+    y:  new Float32Array(MAX_OBJETOS),
+
+    
+    ancho: new Float32Array(MAX_OBJETOS),
+    alto:  new Float32Array(MAX_OBJETOS),
+
+      
+    ancladoAJugador: new Int8Array(MAX_OBJETOS),
+    
+
+    
+    sprite: {
+        atlasID:      new Uint16Array(MAX_OBJETOS),
+        animID:      new Uint16Array(MAX_OBJETOS),
+        frameActual: new Uint8Array(MAX_OBJETOS),
+        reloj:       new Float32Array(MAX_OBJETOS),
+        fx:          new Float32Array(MAX_OBJETOS),
+        fy:          new Float32Array(MAX_OBJETOS),
+        fw:          new Float32Array(MAX_OBJETOS),
+        fh:          new Float32Array(MAX_OBJETOS),
+    },
+
+    
+activo: new Uint8Array(MAX_OBJETOS),
+    count:  0,
+    maximo: MAX_OBJETOS,
+};
+
+function crearObjeto(x, y, tipo, textoID) {
+    if (OBJETOS.count >= OBJETOS.maximo) return -1;
+    const i = OBJETOS.count++;
+
+const datos = OBJETOS_DATOS[OBJETOS_ID[tipo]]
+  
+  
+
+  OBJETOS.id[i] = OBJETOS_ID[tipo];
+  OBJETOS.textoID[i] = textoID||0;
+  
+    OBJETOS.x[i] = x;
+    OBJETOS.y[i] = y;
+
+  
+    OBJETOS.ancho[i] = datos.ancho;
+    OBJETOS.alto[i] = datos.alto;
+
+  
+    OBJETOS.ancladoAJugador[i] = 0;
+  
+
+    OBJETOS.sprite.atlasID[i] = buscarIDRecurso(datos.sprite.atlas) ;
+    OBJETOS.sprite.animID[i] = 0;
+    OBJETOS.sprite.frameActual[i] = 0;
+    OBJETOS.sprite.reloj[i] = 0;
+    OBJETOS.sprite.fx[i] = 0;
+    OBJETOS.sprite.fy[i] = 0;
+    OBJETOS.sprite.fw[i] = 0;
+    OBJETOS.sprite.fh[i] = 0;
+
+
+  OBJETOS.activo[i] = 1
+  
+    return i;
+}
+
+
+
+
+function resetObjetos() {
+  OBJETOS.count = 0
+}
+
+function posicionarObjetos() {
+        const { id, x, y, dx, dy, ancho, alto, ancladoAJugador, count } = OBJETOS;
+        for (let i = 0; i < count; i++) 
+
+  {
+
+
+    
+if(id[i] === OBJETOS_ID.LLAVE)
+    if(tpartObje<=0) {
+
+
+      
+tpartObje= 1
+
+
+ for (let p = 0; p < 16; p++) {
+   VFXS.crearParticula(
+ x[i] + (ancho[i]/2),
+  y[i] + (alto[i]/2), 
+    Math.cos(p)* rMinMax(.3,1), 
+    Math.sin(p)* rMinMax(.3,1),
+     'particula', .8
+  )
+
+ }     
+  
+} else tpartObje-= DT_FIJO
+
+
+
+    
+    if(ancladoAJugador[i]) {
+      x[i]= jugador.x + 2
+      y[i]= jugador.y - 14
+    }
+  } 
+    }
+
+function colicionesObjetos(jugador, radio) {
+        const { x, y, ancho, alto, count } = OBJETOS;
+        
+        for (let i = 0; i < count; i++) {
+            
+
+  agregarColision(i, COLISION_ID.OBJETO,
+                  x[i], y[i], 
+                ancho[i],alto[i]
+                 )
+
+               
+        }
+    }
+
+  let tpartObje = 0
+ function cycloObjetos(dt) {
+
+   
+
+   
+      
+        
+      
+
+animar(OBJETOS.sprite, OBJETOS.count);
+
+   posicionarObjetos()
+   
+       colicionesObjetos();
+        
+   
+   
+   
+ 
+   }
+
+
+function    renderObjetos() {
+  
+        const {id, x, y, activo, count } = OBJETOS;
+        
+        for (let i = 0; i < count; i++) {
+            if (!activo[i]) continue;
+            
+
+const datosSprite = OBJETOS_DATOS[id[i]].sprite
+
+          
+
+     
+          
+gestorSprites.agregar(
+  OBJETOS.sprite.atlasID[i],
+        OBJETOS.x[i]+datosSprite.x, OBJETOS.y[i]+datosSprite.y,
+        datosSprite.w*2, datosSprite.h*2,
+        datosSprite.fx, datosSprite.fy, datosSprite.fw, datosSprite.fh,datosSprite.centroX,datosSprite.centroY,
+        datosSprite.capa,1,0
+    );
+continue
+          DEBUG_COLISION.push({
+    x:x[i],
+    y:y[i],
+    ancho:GOLE.sprite.w,
+    alto:GOLE.sprite.h,
+  color: '#f00'
+  })
+
+          
+        }
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+const CARACTER_TAMAÑO = 8;        
+const MAPA_CARACTERES_ANCHO = 7;  
+const MAPA_CARACTERES = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!.%*#";
+
+
+
+
+
+function dibujarTextoBitmaptext( x, y, escala = 1, color = '#fff') {
+  texto = texto.toUpperCase();
+
+  
+  
+  let key = fuenteImg.src + color;
+  
+  
+  let imagen = fuenteImg
+  
+  
+  
+  
+  
+  let tamEscalado = (CARACTER_TAMAÑO * escala) | 0;
+
+let centroX = x - ((texto.length * tamEscalado)/2)
+
+
+
+  for (let i = 0; i < texto.length; i++) {
+    const index = MAPA_CARACTERES.indexOf(texto[i]);
+    
+    if (index !== -1) {
+      
+      const srcX = (index % MAPA_CARACTERES_ANCHO) * CARACTER_TAMAÑO;
+      const srcY = ((index / MAPA_CARACTERES_ANCHO) | 0) * CARACTER_TAMAÑO;
+      
+      contexto2D.drawImage(
+        imagen,
+        srcX, srcY, CARACTER_TAMAÑO, CARACTER_TAMAÑO,
+        (centroX + i * tamEscalado) | 0, (y | 0), tamEscalado, tamEscalado
+      );
+    }
+  }
+}
+function dibujarTextoBitma(texto, x, y, escala = 1, color = '#fff',capa= 0) {
+  texto = texto.toUpperCase();
+
+  
+  
+  let key = 'fuenteBMP' + color;
+  
+  
+  let imagen = buscarIDRecurso('fuenteBMP')
+  
+  
+  
+  
+  
+  let tamEscalado = (CARACTER_TAMAÑO * escala) | 0;
+
+let centroX = x - ((texto.length * tamEscalado)/2)
+
+
+
+  for (let i = 0; i < texto.length; i++) {
+    const index = MAPA_CARACTERES.indexOf(texto[i]);
+    
+    if (index !== -1) {
+      
+      const srcX = (index % MAPA_CARACTERES_ANCHO) * CARACTER_TAMAÑO;
+      const srcY = ((index / MAPA_CARACTERES_ANCHO) | 0) * CARACTER_TAMAÑO;
+
+nwY = y
+
+      if((centroX + i * tamEscalado) > 240) {
+        nwY = y + 32
+      }
+      
+agregarRenderUI(
+            imagen,
+        (centroX + i * tamEscalado) | 0, (nwY | 0), tamEscalado, tamEscalado,
+        srcX, srcY, CARACTER_TAMAÑO, CARACTER_TAMAÑO,
+        capa,1)
+
+    }
+  }
+}
+
+function dibujarTextoBitmap(texto, x, y, escala = 1, color = '#fff', capa = 0) {
+  texto = texto.toUpperCase();
+
+  let key = 'fuenteBMP' + color;
+  let imagen = buscarIDRecurso('fuenteBMP');
+
+  
+
+  let tamEscalado = (CARACTER_TAMAÑO * escala) | 0;
+  let altoLinea = tamEscalado + (2*escala); 
+  let lineas = texto.split('|');
+
+  for (let l = 0; l < lineas.length; l++) {
+    let linea = lineas[l];
+    let lineaY = y + l * altoLinea;
+    let centroX = x - ((linea.length * tamEscalado) / 2);
+
+    for (let i = 0; i < linea.length; i++) {
+      const index = MAPA_CARACTERES.indexOf(linea[i]);
+
+      if (index !== -1) {
+        const srcX = (index % MAPA_CARACTERES_ANCHO) * CARACTER_TAMAÑO;
+        const srcY = ((index / MAPA_CARACTERES_ANCHO) | 0) * CARACTER_TAMAÑO;
+
+        agregarRenderUI(
+          imagen,
+          (centroX + i * tamEscalado) | 0,
+          lineaY | 0,
+          tamEscalado,
+          tamEscalado,
+          srcX,
+          srcY,
+          CARACTER_TAMAÑO,
+          CARACTER_TAMAÑO,
+          capa,
+          1
+        );
+      }
+    }
+  }
+}
+
+
+
+
+
+
+
+
+let gestorSprites = new RenderSprites(2000
+                                )
+
+const RECURSOS = {
+  datos: [],
+claves: {}
+}
+
+function cargarRecurso(nombre, url) {
+  
+
+  return new Promise((resolve, reject) => {
+    const imagen = new Image();
+
+    imagen.onload = function () {
+      
+
+      const numRecurso = RECURSOS.datos.push(this) - 1;
+      RECURSOS.claves[nombre] = numRecurso;
+
+      
+      resolve(this); 
+    };
+
+    imagen.onerror = () => {
+      
+      reject(new Error(`No se pudo cargar: ${url}`)); 
+    };
+
+    imagen.onabort = () => {
+      
+      reject(new Error(`No se pudo cargar: ${url}`)); 
+    };
+
+    imagen.src = url;
+  });
+}
+
+
+function cargarRecurso2(nombre, url) {
+  
+
+  return new Promise((resolve, reject) => {
+    const imagen = new Image();
+
+    imagen.onload = function () {
+      
+      resolve(this);
+    };
+
+    imagen.onerror = () => {
+      
+      reject(new Error(`No se pudo cargar: ${url}`));
+    };
+
+    imagen.onabort = () => {
+      
+      reject(new Error(`No se pudo cargar: ${url}`));
+    };
+
+    imagen.src = url;
+  });
+}
+
+async function cargarTodos(assets) {
+  const entradas = Object.entries(assets).map(([nombre, url]) => ({ nombre, url }));
+
+  const promesas = entradas.map(({ nombre, url }) => cargarRecurso2(nombre, url));
+  const resultados = await Promise.allSettled(promesas);
+
+  const cargados = [];
+  const fallidos = [];
+
+  resultados.forEach((r, i) => {
+    if (r.status === 'fulfilled') {
+      cargados.push({ nombre: entradas[i].nombre, img: r.value });
+    } else {
+      fallidos.push({ nombre: entradas[i].nombre, error: r.reason });
+    }
+  });
+
+  const base = RECURSOS.datos.length;
+  cargados.forEach(({ nombre, img }, i) => {
+    RECURSOS.claves[nombre] = base + i;
+    RECURSOS.datos[base + i] = img;
+  });
+
+  if (fallidos.length) 
+  return { cargados, fallidos };
+}
+
+function buscarIDRecurso(nombre) {
+  const recursoID = RECURSOS.claves[nombre];
+
+ if(!recursoID) {
+   
+   return null
+ }
+       
+  return recursoID
+}
+
+function buscarRecurso(recursoID) {
+
+
+ if(!RECURSOS.datos[recursoID]) {
+   
+   return null
+ }
+       
+  return RECURSOS.datos[recursoID];
+}
+
+
+
+
+
+
+
+const DEBUG_COLISION = []
+
+function cyclo() {
+  
+ 
+cycloCamara2D() 
+  cycloEscenas()
+  cycloFiltro()
+}
+
+function render(alfa) {
+contexto2D.fillStyle = '#71517e'
+    contexto2D.fillRect(0, 0, canvas.width, canvas.height);
+
+
+
+  
+  renderCamara2D(alfa)
+ 
+  renderEscenas(alfa)
+
+  
+  
+  dibujarBufferCanvas(gestorSprites) 
+ gestorSprites.reset()
+
+
+DEBUG_COLISION.length = 0 
+
+  
+  
+  
+
+  contexto2D.resetTransform()
+
+  if(COLA_TEXTOS.size>0) 
+  {
+   contexto2D.fillStyle = '#130d15'
+  contexto2D.fillRect(0,
+                      ( (ALTO-80)/ALTO)*canvas.height
+                     
+                      ,canvas.width,
+                      (ALTO/ALTO)*canvas.height) 
+  }
+  
+  for (const [clave, valor] of COLA_TEXTOS) {
+  const claveTexto = String(clave); 
+  dibujarTextoBitmap(clave,
+                         valor[0], 
+                         valor[1], 1.6, '#fff')
+}
+
+  COLA_TEXTOS.clear();
+
+  
+  
+  dibujarUI()
+
+  renderFiltro()
+  
+  
+    
+}
+
+
+
+
+
+const VFXS = new VFX(2000)
+
+let jugadorLlave = 0
+let contadorMuertes = 0
+
+
+
+const botonesUi = {
+ fI:0,
+  fD:0,
+  fArr:0,
+  fAb:0,
+  bZ:0,
+  bX:0,
+  bPausa:0,
+}
+
+
+let nivelNumero = 1
+let nivelSiguienteNumero = 0
+let nivelesActivos = 1
+
+
+let NIVELES = {
+  n1: {
+    id:1,
+    tutorial: 1,
+    json: 'Nivel1',
+    xInicial: 96,
+    yInicial: 170,
+    llaveX: 796,
+    llaveY: 112,
+    puertaX: 64,
+    puertaY: 528,
+  },
+  n2: {
+  id:2,
+    tutorial: 0,
+    json: 'Nivel2',
+    xInicial: 64,
+    yInicial: 64,
+    llaveX: 423,
+    llaveY: 269,
+    puertaX: 72,
+    puertaY: 400,
+  },
+  n3: {
+  id:3,
+    tutorial: 0,
+    json: 'Nivel3',
+    xInicial: 43,
+    yInicial: 170,
+    llaveX: 598,
+    llaveY: 685,
+    puertaX: 576,
+    puertaY: 176,
+  },
+  n4: {
+  id:4,
+    tutorial: 0,
+    json: 'Nivel4',
+    xInicial: 2*32,
+    yInicial: 13*32,
+    llaveX: 511,
+    llaveY: 397,
+    puertaX: 10*32,
+    puertaY: 224-16,
+  },
+  n5: {
+  id:5,
+    tutorial: 0,
+    json: 'Nivel5',
+    xInicial: 3*32,
+    yInicial: 11*32,
+    llaveX: 274,
+    llaveY: 360,
+    puertaX: 608,
+    puertaY: 128-16,
+  },
+  n6: {
+  id:6,
+    tutorial: 0,
+    json: 'Nivel6',
+    xInicial: 1*32,
+    yInicial: 3*32,
+    llaveX: 1118,
+    llaveY: 3*32,
+    puertaX: 96,
+    puertaY: 400,
+  },
+  n7: {
+  id:7,
+    tutorial: 0,
+    json: 'Nivel7',
+    xInicial: 64+32,
+    yInicial: 38*32,
+    llaveX: 140,
+    llaveY: 672,
+    puertaX: 1*32,
+    puertaY: 3*32-16,
+  },
+  n8: {
+  id:8,
+    tutorial: 0,
+    json: 'Nivel8',
+    xInicial: 64,
+    yInicial: 64,
+    llaveX: 237,
+    llaveY: 173,
+    puertaX: 228,
+    puertaY: 704-16,
+  },
+}
+
+
+function siguienteNivel() {
+  if(!jugadorLlave) return
+  
+  nivelNumero = nivelSiguienteNumero
+  if(nivelesActivos< 8) nivelesActivos = nivelSiguienteNumero
+  guardarLocalStorage()
+if(nivelNumero> 8)  cambiarEscena('final')
+  else cambiarEscena('nivel')
+}
+
+function estoyEnMovil() {
+  const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  const isSmallScreen = window.innerWidth <= 768;
+  return hasCoarsePointer && isSmallScreen;
+}
+  
+crearEscena('nivel',{
+  nivel: null,
+    async inicio() {
+      
+ 
+    
+
+
+      jugadorLlave = 0
+nivelSiguienteNumero = nivelNumero + 1
+
+      
+this.nivel = NIVELES['n'+nivelNumero],
+  
+      
+    cargarJSON(
+      './Niveles/' + this.nivel.json + '.json')
+      .then(data => {
+
+
+      TILE_MAP = data
+  
+TILE_MAP.dataMap = [
+  Uint8Array.from(data.dataMap[0]),
+  Uint8Array.from(data.dataMap[1]),
+  Uint8Array.from(data.dataMap[2])
+];  
+
+        this.entrada() 
+      
+});
+
+
+      
+      
+      resetBotonesUI()
+      resetObjetos()
+
+  
+     if(estoyEnMovil()) {
+       
+     
+      
+     botonesUi.fI = crearBotonUI(20, 200, 
+                FUNC.FLECHA_IZQUIERDA_PRES,
+                FUNC.FLECHA_IZQUIERDA_SOLT,'FLECHA_IZQUIERDA') 
+
+
+
+botonesUi.fD = crearBotonUI(100, 200, FUNC.FLECHA_DERECHA_PRES, FUNC.FLECHA_DERECHA_SOLT,'FLECHA_DERECHA');
+
+botonesUi.fAb = crearBotonUI(60, 240, FUNC.FLECHA_ABAJO_PRES, FUNC.FLECHA_ABAJO_SOLT, 'FLECHA_ABAJO');
+botonesUi.fArr = crearBotonUI(60, 150, FUNC.FLECHA_ARRIBA_PRES, FUNC.FLECHA_ARRIBA_SOLT, 'FLECHA_ARRIBA');
+
+
+botonesUi.bZ = crearBotonUI(400, 200, FUNC.TECLA_Z_PRES, FUNC.TECLA_Z_SOLT, 'BOTON_SALTO');
+botonesUi.bX = crearBotonUI(340, 240, FUNC.TECLA_X_PRES, FUNC.TECLA_X_SOLT, 'BOTON_ACCION');
+botonesUi.bPausa = crearBotonUI(450, 30, FUNC.TECLA_P_PRES, FUNC.NINGUNA, 'BOTON_PAUSA');
+                                 }
+  
+    camara2D.x = this.nivel.xInicial
+      camara2D.y = this.nivel.yInicial
+      camara2D.prevX = this.nivel.xInicial
+      camara2D.prevY = this.nivel.yInicial
+
+
+      posicionJugador(
+        this.nivel.xInicial,
+        this.nivel.yInicial
+      ) 
+     
+      jugador.xInicial = this.nivel.xInicial 
+      jugador.yInicial = this.nivel.yInicial
+
+
+     
+   iniciarFiltro(1,FILTRO_TIPOS.OUT)
+   await new Promise(resolve => setTimeout(resolve, 1000)); 
+
+      
+      
+      
+  },
+
+    entrada() {
+      
+
+      
+      
+      
+  
+      
+      
+      crearObjeto(this.nivel.llaveX, this.nivel.llaveY, 'LLAVE')
+      crearObjeto(this.nivel.puertaX, this.nivel.puertaY, 'PUERTA')
+      
+      if(this.nivel.tutorial) {
+        crearObjeto(192, 192, 'CARTEL',1)
+      crearObjeto(672, 256, 'CARTELARR',2)
+      crearObjeto(856, 224, 'CARTELAB',3)
+      crearObjeto(320, 480, 'CARTELIZQ',4)
+      }
+        
+
+      
+      
+    },
+  
+    cyclo() {
+      
+BOTONES_UI.dy[botonesUi.bX] = 240/ALTO
+BOTONES_UI.dy[botonesUi.bZ] = 200/ALTO
+BOTONES_UI.dy[botonesUi.fD] = 200/ALTO
+BOTONES_UI.dy[botonesUi.fI] = 200/ALTO
+BOTONES_UI.dy[botonesUi.fAb] = 240/ALTO
+BOTONES_UI.dy[botonesUi.fArr] = 150/ALTO
+
+BOTONES_UI_DATOS[BOTONES_UI_ID.BOTON_ACCION].sprite.alfa = .2
+BOTONES_UI_DATOS[BOTONES_UI_ID.BOTON_SALTO].sprite.alfa = .2
+BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_DERECHA].sprite.alfa = .2
+BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_IZQUIERDA].sprite.alfa = .2
+BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ABAJO].sprite.alfa = .2
+BOTONES_UI_DATOS[BOTONES_UI_ID.FLECHA_ARRIBA].sprite.alfa = .2
+
+      
+      asignarOjetivoCamara2D(
+        jugador.x + (jugador.ancho / 2),
+        jugador.y + (jugador.alto / 2))   
+  cycloJugador()
+      
+   
+
+    
+     
+
+      
+      PROYECTILES.cyclo()
+    
+
+   
+      cycloObjetos()
+      cycloColisiones()
+      
+ VFXS.cyclo()
+    },
+
+    render(alfa) {
+      dibujarTileMap() 
+      renderObjetos(alfa)
+      renderJugador(alfa)
+   
+      
+      PROYECTILES.renderTodos(alfa)
+   
+
+ 
+      
+      renderBotonUI(alfa)
+      VFXS.render(alfa)
+
+agregarRenderUI(
+            buscarIDRecurso('atlasUI'),
+        0,
+                         0,
+        93*3, 18*3,
+      
+        0, 64, 93,18,
+        1,1)
+
+      
+      
+      dibujarTextoBitmap(String(nivelNumero),
+                         65, 
+                         18, 3, '#fff',2)
+
+      
+      dibujarTextoBitmap(String(contadorMuertes),
+                         160, 
+                         18, 3, '#fff',2)
+
+      
+
+      if(jugadorLlave)  {
+        dibujarTextoBitmap('*',
+                         205, 
+                         10, 4, '#fff',2)
+      }
+      
+      
+    },
+    
+ async salida() {
+            
+
+   
+   iniciarFiltro(.5,FILTRO_TIPOS.IN)
+   await new Promise(resolve => setTimeout(resolve, 500)); 
+
+  
+   
+   resetBotonesUI()
+      resetObjetos()
+    }
+  
+})
+
+
+
+
+const FILTRO_TIPOS = {
+  IN:0,
+  OUT:1
+}
+const FILTRO = {
+  tiempo: 0,
+  duracion: 0,
+  alfa: 0,
+  tipo: 0,
+}
+
+function iniciarFiltro(dur,tipo) {
+  
+  FILTRO.duracion = dur
+  FILTRO.tiempo = dur
+  FILTRO.tipo = tipo
+}
+
+function cycloFiltro() {
+  
+  if(FILTRO.tiempo<=0) return
+  
+    FILTRO.tiempo -= DT_FIJO
+
+  let alfa = 0
+  
+  
+  if(
+FILTRO.tipo === FILTRO_TIPOS.OUT
+  )
+  {
+     alfa = Math.max(0, FILTRO.tiempo/ FILTRO.duracion);
+
+  } else {
+    alfa = 1 - Math.max(0, FILTRO.tiempo/ FILTRO.duracion);
+
+  }
+  
+FILTRO.alfa = alfa;
+
+}
+
+function renderFiltro() {
+  contexto2D.globalAlpha = FILTRO.alfa
+  contexto2D.fillStyle = '#000'
+  contexto2D.fillRect(0,0,canvas.width,canvas.height)
+  
+  contexto2D.globalAlpha = 1
+}
+
+crearEscena('cargando',{
+  recursosErr:0,
+    async inicio() {
+   cargarRecurso('fuenteBMP', './Assets/assetsfuente.png')
+   
+
+iniciarFiltro(0,FILTRO_TIPOS.IN)
+
+this.entrada()
+      
+      
+  },
+
+  async entrada() {
+      
+
+    try {
+    
+
+    
+   
+  const assets = {
+
+  atlasUI:            './Assets/AtlasUI.png',
+  jugador0:            './Assets/JugadorSpriteShet.png',
+  jugador1:            './Assets/JugadorLiquidoAtlas.png',
+  jugador2:            './Assets/JugadorGaseosoAtlas.png',
+  tileBase:           './Assets/TileBase.png',
+  TileSet:            './Assets/TileSet.png',
+  tileRompible:       './Assets/TileRompible.png',
+  tileGrietas:        './Assets/TileGrietas.png',
+  tileRejillas:       './Assets/TileRejillas.png',
+  cierra:             './Assets/cierra.png',
+  particulaRoca:          './Assets/particulaRoca.png',
+  particula:          './Assets/particula.png',
+  muerteVFX:          './Assets/MuerteVFX.png',
+
+  accionVfx:          './Assets/dash_vFx.png',
+  jugadorProyectil:   './Assets/jugadorProyectil.png',
+
+  enemigoSolido:      './Assets/enemigoSolido.png',
+  enemigoLiquido:     './Assets/enemigoLiquido.png',
+
+  objetos:            './Assets/Objetos.png',
+};
+
+
+    
+   const RECURSOS = await cargarTodos(assets)
+    if (!RECURSOS) {
+      this.recursosErr = true
+   throw new Error('cargarTodos devolvió un valor vacío');
+  }
+    
+  
+  cambiarEscena('menuPrincipal')
+
+    
+  } catch (error) {
+    
+  }
+      
+    },
+  
+    cyclo() {
+      
+  
+      
+ 
+    },
+
+    render(alfa) {
+
+
+dibujarTextoBitmap('loading...',
+                         ((ANCHO/2)/ANCHO)*canvas.width, 
+                         (((ALTO/2)-80)/ALTO)*canvas.height, 4, '#fff')
+if(this.recursosErr) {
+  
+  
+dibujarTextoBitmap('Error loading files!',
+                         ((ANCHO/2)/ANCHO)*canvas.width, 
+                         (((ALTO/2)+50)/ALTO)*canvas.height, 2, '#fff')
+    }    
+    },
+    
+ async salida() {
+     
+    iniciarFiltro(.25,FILTRO_TIPOS.IN)
+   await new Promise(resolve => setTimeout(resolve, 250)); 
+
+  }
+})
+
+crearEscena('menuPrincipal',{
+    async inicio() {
+  resetBotonesUI()
+      resetObjetos()
+cargarJSON(
+      './Niveles/Nivel1.json')
+      .then(data => {
+
+
+      TILE_MAP = data
+  
+TILE_MAP.dataMap = [
+  Uint8Array.from(data.dataMap[0]),
+  Uint8Array.from(data.dataMap[1]),
+  Uint8Array.from(data.dataMap[2])
+];  
+
+        this.entrada()  
+});
+
+      iniciarFiltro(1,FILTRO_TIPOS.OUT)
+   await new Promise(resolve => setTimeout(resolve, 1000)); 
+
+
+  },
+
+  async entrada() {
+      
+crearBotonUI(
+                (ANCHO/2), 156, FUNC.JUGAR) 
+    
+  posicionJugador(94,172)
+    
+    },
+  
+    cyclo() {
+   
+
+      
+      camara2D.zoom = 1
+      camara2D.prevX = 200
+      camara2D.x = 200
+      camara2D.prevY = 172
+      camara2D.y = 172
+      jugador.zoomTiempo = 5  
+      asignarOjetivoCamara2D(200,172) 
+  cycloJugador()
+     
+      
+ 
+    },
+
+    render(alfa) {
+      dibujarTileMap()
+      renderJugador(alfa)
+      
+contexto2D.fillStyle = '#000'
+      
+      dibujarTextoBitmap('FLUX',
+                         ((ANCHO/2)/ANCHO)*canvas.width, 
+                         (20/ALTO)*canvas.height, 6, '#fff')
+      dibujarTextoBitmap('play', 
+                         
+                         
+                       ((ANCHO/2)/ANCHO)*canvas.width, 
+                         
+                         
+                         (150/ALTO)*canvas.height, 2, '#fff')
+   
+
+
+
+      
+      renderBotonUI(alfa)
+      
+    },
+    
+  async salida() {
+     
+    iniciarFiltro(1,FILTRO_TIPOS.IN)
+   await new Promise(resolve => setTimeout(resolve, 1000)); 
+
+  }
+})
+
+crearEscena('final',{
+    async inicio() {
+  resetBotonesUI()
+      resetObjetos()
+cargarJSON(
+      './Niveles/Nivel1.json')
+      .then(data => {
+
+
+      TILE_MAP = data
+  
+TILE_MAP.dataMap = [
+  Uint8Array.from(data.dataMap[0]),
+  Uint8Array.from(data.dataMap[1]),
+  Uint8Array.from(data.dataMap[2])
+];  
+
+        this.entrada()  
+});
+
+      iniciarFiltro(1,FILTRO_TIPOS.OUT)
+   await new Promise(resolve => setTimeout(resolve, 1000)); 
+
+
+  },
+
+  async entrada() {
+      
+
+  posicionJugador(94,172)
+
+await new Promise(resolve => setTimeout(resolve, 2000)); 
+cambiarEscena('menuPrincipal')
+    
+    },
+  
+    cyclo() {
+   
+
+      
+      camara2D.zoom = 1
+      camara2D.prevX = 200
+      camara2D.x = 200
+      camara2D.prevY = 172
+      camara2D.y = 172
+      jugador.zoomTiempo = 5  
+      asignarOjetivoCamara2D(200,172) 
+  cycloJugador()
+     
+      
+ 
+    },
+
+    render(alfa) {
+      dibujarTileMap()
+      renderJugador(alfa)
+      
+contexto2D.fillStyle = '#000'
+      
+      dibujarTextoBitmap('EL FIN',
+                         ((ANCHO/2)/ANCHO)*canvas.width, 
+                         (40/ALTO)*canvas.height, 6, '#fff')
+      dibujarTextoBitmap('Thanks for playing', 
+                         
+                         
+                       ((ANCHO/2)/ANCHO)*canvas.width, 
+                         
+                         
+                         (150/ALTO)*canvas.height, 2, '#fff')
+   
+
+
+
+      
+      renderBotonUI(alfa)
+      
+    },
+    
+  async salida() {
+     
+    iniciarFiltro(1,FILTRO_TIPOS.IN)
+   await new Promise(resolve => setTimeout(resolve, 1000)); 
+
+  }
+})
+
+crearEscena('niveles',{
+    async inicio() {
+  resetBotonesUI()
+      resetObjetos()
+this.entrada() 
+      iniciarFiltro(1,FILTRO_TIPOS.OUT)
+   await new Promise(resolve => setTimeout(resolve, 1000)); 
+
+  },
+
+  async entrada() {
+
+
+
+  for (let i = 0; i < Object.keys(NIVELES).length; i++) {
+  let col = i % 4;          
+  let fila = Math.floor(i / 4); 
+
+  let X = 50 * col;
+  let Y = 66 * fila;
+if(i<nivelesActivos) {
+  crearBotonUI(
+    ((ANCHO / 2) - 80) + X,
+    120 + Y,
+   FUNC.SELECT_NIVEL, FUNC.NINGUNA, 'BOTON_TARJETA',1,[
+      NIVELES['n'+(i+1)].id
+    ]
+  );
+} else {
+  crearBotonUI(
+    ((ANCHO / 2) - 80) + X,
+    120 + Y,
+   FUNC.NINGUNA, FUNC.NINGUNA, 'BOTON_TARJETA_BLOQ',1
+  );
+}
+  
+}
+    
+   
+    
+  posicionJugador(94,172)
+    
+    },
+  
+    cyclo() {
+   
+
+      
+      camara2D.zoom = 1
+      camara2D.prevX = 200
+      camara2D.x = 200
+      camara2D.prevY = 172
+      camara2D.y = 172
+      jugador.zoomTiempo = 5  
+      asignarOjetivoCamara2D(200,172) 
+  cycloJugador()
+     
+      
+ 
+    },
+
+    render(alfa) {
+      dibujarTileMap()
+      renderJugador(alfa)
+      
+
+      
+      
+      dibujarTextoBitmap('LEVELS',
+                         ((ANCHO/2)/ANCHO)*canvas.width, 
+                         (20/ALTO)*canvas.height, 6, '#fff')
+    
+      
+
+
+      
+      renderBotonUI(alfa)
+      
+      
+      
+    },
+    
+ async salida() {
+     
+   iniciarFiltro(1,FILTRO_TIPOS.IN)
+   await new Promise(resolve => setTimeout(resolve, 1000)); 
+
+  }
+})
+
+const ANCHO = 240*2
+const ALTO = 160*2
+
+const punterosActivos = new Map(); 
+
+function aCoordenadasCanvas(evento) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const px = (evento.clientX - rect.left) * scaleX;
+  const py = (evento.clientY - rect.top) * scaleY;
+  
+  
+  return { x: px, y: py };
+}
+
+
+ window.onload = () => {
+   iniciarAudio()
+   cargarLocalStorage()
+ Engine(document.body, ANCHO, ALTO)
+   
+   iniciarFiltro(0,FILTRO_TIPOS.IN)
+   cambiarEscena('cargando')
+  EngineIniciar(cyclo,render)
+
+  
+   
+
+
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  
+toggleFullscreen()
+    
+  const { x, y } = aCoordenadasCanvas(e);
+  const botonIdx = clickBotonUI(x, y, e.pointerId);  
+
+  punterosActivos.set(e.pointerId, { botonIdx });
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!punterosActivos.has(e.pointerId)) return;
+  e.preventDefault();
+  
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  e.preventDefault();
+  if (!punterosActivos.has(e.pointerId)) return;
+
+  clickUpBotonUI(e.pointerId);
+  punterosActivos.delete(e.pointerId);
+});
+
+canvas.addEventListener('pointercancel', (e) => {
+  if (!punterosActivos.has(e.pointerId)) return;
+  clickUpBotonUI(e.pointerId);   
+  punterosActivos.delete(e.pointerId);
+});   
+ }
+
+const MAX_BOTONES_UI = 200
+
+const BOTONES_UI_ANCLAS = Object.freeze({
+    ArribaD: 0,
+    ArribaI: 1,
+    AbajoD: 2,
+    AbajoI: 3
+});
+
+const BOTONES_UI_ID = Object.freeze({
+    BOTON: 0,
+    FLECHA_IZQUIERDA: 1,
+    FLECHA_DERECHA: 2,
+    FLECHA_ARRIBA: 3,
+    FLECHA_ABAJO: 4,
+    BOTON_SALTO: 5,
+    BOTON_ACCION: 6,
+    BOTON_PAUSA: 7,
+    BOTON_TARJETA: 8,
+    BOTON_TARJETA_BLOQ: 9,
+});
+
+const BOTONES_UI_DATOS = Object.freeze({
+    [BOTONES_UI_ID.BOTON]: {
+      ancho: 64*2,
+      alto: 16*2,
+
+      sprite: {
+  atlas: 'atlasUI',
+  animID: 0,
+capa: -1,
+        
+  centroX: .5,
+  centroY: .5,
+  x:0,
+  y:0,
+    h:16*2,
+    w:64*2,
+  fx:0,
+  fy:48,
+  fw:64,
+  fh:16,
+  alfa: 1,
+  }
+      
+    },
+    [BOTONES_UI_ID.FLECHA_IZQUIERDA]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:0,
+  fy:0,
+  fw:16,
+  fh:16,
+  alfa:.2,
+  }
+      
+    },
+    [BOTONES_UI_ID.FLECHA_DERECHA]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:0,
+  fy:16,
+  fw:16,
+  fh:16,
+  alfa:.2,
+  }
+      
+    },
+    [BOTONES_UI_ID.FLECHA_ARRIBA]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:16,
+  fy:0,
+  fw:16,
+  fh:16,
+  alfa:.2,
+  }
+      
+    },
+    [BOTONES_UI_ID.FLECHA_ABAJO]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:32,
+  fy:0,
+  fw:16,
+  fh:16,
+  alfa:.2,
+  }
+      
+    },
+    [BOTONES_UI_ID.BOTON_SALTO]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:48,
+  fy:0,
+  fw:16,
+  fh:16,
+  alfa:.2,
+  }
+      
+    },
+    [BOTONES_UI_ID.BOTON_ACCION]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:64,
+  fy:0,
+  fw:16,
+  fh:16,
+  alfa:.2,
+  }
+      
+    },
+    [BOTONES_UI_ID.BOTON_PAUSA]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:0,
+  fy:32,
+  fw:16,
+  fh:16,
+  alfa:1,
+  }
+      
+    },
+    [BOTONES_UI_ID.BOTON_TARJETA]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:80,
+  fy:0,
+  fw:32,
+  fh:32,
+  alfa:1,
+  }
+      
+    },
+    [BOTONES_UI_ID.BOTON_TARJETA_BLOQ]: {
+      ancho: 64,
+      alto: 64,
+
+      sprite: {
+  atlas: 'atlasUI',
+  capa: 1,
+
+  x:0,
+  y:0,
+    h:64,
+    w:64,
+  fx:80,
+  fy:32,
+  fw:32,
+  fh:32,
+  alfa:1,
+  }
+      
+    },
+});
+
+
+const BOTONES_UI = {
+    
+    id:  new Float32Array(MAX_BOTONES_UI),
+    activo:  new Uint8Array(MAX_BOTONES_UI),
+    x:  new Float32Array(MAX_BOTONES_UI),
+    y:  new Float32Array(MAX_BOTONES_UI),
+    dx:  new Float32Array(MAX_BOTONES_UI),
+    dy:  new Float32Array(MAX_BOTONES_UI),
+      
+  ancho:  new Float32Array(MAX_BOTONES_UI),
+  alto:  new Float32Array(MAX_BOTONES_UI),
+
+  idFuncionPresionar: new Uint8Array(MAX_BOTONES_UI),
+  idFuncionSoltar: new Uint8Array(MAX_BOTONES_UI),
+  
+  presionado: new Uint8Array(MAX_BOTONES_UI),
+punteroID: new Int32Array(MAX_BOTONES_UI),
+
+  argumentos: [],
+  
+    
+    sprite: {
+        atlasID:      new Uint16Array(MAX_BOTONES_UI),
+        animID:      new Uint16Array(MAX_BOTONES_UI),
+        frameActual: new Uint8Array(MAX_BOTONES_UI),
+        reloj:       new Float32Array(MAX_BOTONES_UI),
+        fx:          new Float32Array(MAX_BOTONES_UI),
+        fy:          new Float32Array(MAX_BOTONES_UI),
+        fw:          new Float32Array(MAX_BOTONES_UI),
+        fh:          new Float32Array(MAX_BOTONES_UI),
+     
+    },
+
+    
+activo: new Uint8Array(MAX_BOTONES_UI),
+    count:  0,
+    maximo: MAX_BOTONES_UI,
+};
+
+function crearBotonUI(x, y, idFuncionPresionar, idFuncionSoltar,tipo='BOTON',alfa=1,argumentos) {
+    if (BOTONES_UI.count >= BOTONES_UI.maximo) return -1;
+    const i = BOTONES_UI.count++;
+
+  const datos = BOTONES_UI_DATOS[BOTONES_UI_ID[tipo]]
+  
+  BOTONES_UI.argumentos[i] = argumentos || []
+
+ BOTONES_UI.id[i] = BOTONES_UI_ID[tipo];
+ BOTONES_UI.activo[i] = 1;
+  
+    BOTONES_UI.x[i] = 0;
+    BOTONES_UI.y[i] = 0;
+  
+  BOTONES_UI.dx[i] = x/ANCHO;
+  BOTONES_UI.dy[i] = y/ALTO;
+
+
+  
+  BOTONES_UI.ancho[i] = datos.ancho;
+  BOTONES_UI.alto[i] = datos.alto;
+   
+  BOTONES_UI.idFuncionPresionar[i] = idFuncionPresionar;
+    BOTONES_UI.idFuncionSoltar[i] = idFuncionSoltar;
+  
+  BOTONES_UI.presionado[i] = 0;
+BOTONES_UI.punteroID[i] = -1;
+
+    BOTONES_UI.sprite.atlasID[i] = buscarIDRecurso(datos.sprite.atlas);
+    BOTONES_UI.sprite.animID[i] = 0;
+    BOTONES_UI.sprite.frameActual[i] = 0;
+    BOTONES_UI.sprite.reloj[i] = 0;
+    BOTONES_UI.sprite.fx[i] = 0;
+    BOTONES_UI.sprite.fy[i] = 0;
+    BOTONES_UI.sprite.fw[i] = 0;
+    BOTONES_UI.sprite.fh[i] = 0;
+  
+  
+    return i;
+}
+
+const dentroDeVista = (mundoX, mundoY, camara, canvas) =>
+  entreRango(camara.x, mundoX, camara.x + canvas.width / camara.zoom) &&
+  entreRango(camara.y, mundoY, camara.y + canvas.height / camara.zoom);
+
+
+
+function clickBotonUI(clickX, clickY, IDpuntero) {
+  const { x, y, ancho, alto, presionado, punteroID, argumentos, activo, count } = BOTONES_UI;
+
+  for (let i = 0; i < count; i++) {
+    if (!activo[i]) continue;              
+    if (presionado[i]) continue;           
+
+ 
+  
+    if(entreRango(x[i],clickX,x[i]+ancho[i]) &&
+  entreRango(y[i],clickY,y[i]+alto[i])) {   
+
+      presionado[i] = 1;
+      punteroID[i] = IDpuntero;
+
+      const func = FUNCIONES_UI[BOTONES_UI.idFuncionPresionar[i]];
+      if (func) func(...argumentos[i]);                    
+      return i;                             
+    }
+  }
+  return -1;
+}
+function clickUpBotonUI(IDpuntero) {
+  const { presionado, punteroID, argumentos, count } = BOTONES_UI;
+
+  for (let i = 0; i < count; i++) {
+    if (!presionado[i] || punteroID[i] !== IDpuntero) continue;
+
+    presionado[i] = 0;
+    punteroID[i] = -1;
+
+
+    
+    const func = FUNCIONES_UI[BOTONES_UI.idFuncionSoltar[i]];
+    if (func) func(...argumentos[i]);
+  }
+}
+
+function resetBotonesUI() {
+  BOTONES_UI.count = 0
+}
+
+function renderBotonUI(alfa) {
+  
+        const { activo, id, x, y, dx, dy, ancho, alto, count } = BOTONES_UI;
+        for (let i = 0; i < count; i++) {
+
+          if (!activo[i]) continue;   
+          x[i] = (dx[i] * canvas.width) - (ancho[i]/2)
+        
+y[i] = (dy[i] * canvas.height) - (alto[i]/2)
+
+ 
+ 
+          
+
+  
+          
+          const datosSprite = BOTONES_UI_DATOS[id[i]].sprite
+          
+
+
+
+dibujarTextoBitmap(String(BOTONES_UI.argumentos[i]),
+                         x[i]+(ancho[i]/2), 
+                         y[i]+(alto[i]/2), 3, '#fff',4)
+    
+          
+          agregarRenderUI(
+            BOTONES_UI.sprite.atlasID[i],
+        BOTONES_UI.x[i]+datosSprite.x, BOTONES_UI.y[i]+datosSprite.y,
+        datosSprite.w, datosSprite.h,
+        datosSprite.fx, datosSprite.fy, datosSprite.fw, datosSprite.fh,
+        datosSprite.capa,datosSprite.alfa)
+
+          const z = camara2D.zoom;
+
+DEBUG_COLISION.push({
+  x: x[i]- (canvas.width * 0.5)/1.2 + camara2D.x*camara2D.zoom,
+  y: y[i] - (canvas.height * 0.5)/1.2 + camara2D.y*camara2D.zoom,
+  ancho: ancho[i]/camara2D.zoom,
+  alto: alto[i]/camara2D.zoom,
+  color: '#f0ff0f'
+});
+
+          
+        }
+    }
+
+const FUNC = {
+    NINGUNA:    0,
+    JUGAR:    1,
+    FLECHA_IZQUIERDA_PRES:    2,
+    FLECHA_IZQUIERDA_SOLT:    3,
+    FLECHA_DERECHA_PRES:    4,
+    FLECHA_DERECHA_SOLT:    5,
+    FLECHA_ARRIBA_PRES:    6,
+    FLECHA_ARRIBA_SOLT:    7,
+    FLECHA_ABAJO_PRES:    8,
+    FLECHA_ABAJO_SOLT:    9,
+    TECLA_Z_PRES:    10,
+    TECLA_Z_SOLT:    11,
+    TECLA_X_PRES:    12,
+    TECLA_X_SOLT:    13,
+    TECLA_P_PRES:    14,
+    SELECT_NIVEL:    15,
+  
+};
+
+const FUNCIONES_UI = [];
+FUNCIONES_UI[FUNC.NINGUNA]          = null;
+FUNCIONES_UI[FUNC.JUGAR]      = jugar;
+FUNCIONES_UI[FUNC.FLECHA_IZQUIERDA_PRES]      = flechaIzquierdaPres;
+FUNCIONES_UI[FUNC.FLECHA_IZQUIERDA_SOLT]      = flechaIzquierdaSolt;
+FUNCIONES_UI[FUNC.FLECHA_DERECHA_PRES]      = flechaDerechaPres;
+FUNCIONES_UI[FUNC.FLECHA_DERECHA_SOLT]      = flechaDerechaSolt;
+FUNCIONES_UI[FUNC.FLECHA_ARRIBA_PRES]      = flechaArribaPres;
+FUNCIONES_UI[FUNC.FLECHA_ARRIBA_SOLT]      = flechaArribaSolt;
+FUNCIONES_UI[FUNC.FLECHA_ABAJO_PRES]      = flechaAbajoPres;
+FUNCIONES_UI[FUNC.FLECHA_ABAJO_SOLT]      = flechaAbajoSolt;
+FUNCIONES_UI[FUNC.TECLA_Z_PRES]      = teclaZPres;
+FUNCIONES_UI[FUNC.TECLA_Z_SOLT]      = teclaZSolt;
+FUNCIONES_UI[FUNC.TECLA_X_PRES]      = teclaXPres;
+FUNCIONES_UI[FUNC.TECLA_X_SOLT]      = teclaXSolt;
+FUNCIONES_UI[FUNC.TECLA_P_PRES]      = teclaPPres;
+FUNCIONES_UI[FUNC.SELECT_NIVEL]      = selecNivelPres;
+
+
+
+function jugar() {
+  cambiarEscena('niveles')
+}
+function selecNivelPres(nivel) {
+  nivelNumero = nivel
+  cambiarEscena('nivel')
+}
+
+function teclaPPres() {
+  cambiarEscena('menuPrincipal')
+}
+
+function flechaIzquierdaPres() {
+  simularTecla('ArrowLeft', 'keydown') 
+}
+function flechaIzquierdaSolt() {
+  simularTecla('ArrowLeft', 'keyup') 
+}
+function flechaDerechaPres() {
+  simularTecla('ArrowRight', 'keydown') 
+}
+function flechaDerechaSolt() {
+  simularTecla('ArrowRight', 'keyup') 
+}
+
+function flechaArribaPres() {
+  simularTecla('ArrowUp', 'keydown') 
+}
+function flechaArribaSolt() {
+  simularTecla('ArrowUp', 'keyup') 
+}
+function flechaAbajoPres() {
+  simularTecla('ArrowDown', 'keydown') 
+}
+function flechaAbajoSolt() {
+  simularTecla('ArrowDown', 'keyup') 
+}
+function teclaZPres() {
+  simularTecla('KeyZ', 'keydown') 
+}
+function teclaZSolt() {
+  simularTecla('KeyZ', 'keyup') 
+}
+function teclaXPres() {
+  simularTecla('KeyX', 'keydown') 
+}
+function teclaXSolt() {
+  simularTecla('KeyX', 'keyup') 
+}
+
+const camara2D = {
+  x: 0,
+  y: 0,
+  zoom: 1,
+ 
+  
+
+
+prevX: 0,
+prevY: 0,
+  
+  ObjetivoX: 0,
+  ObjetivoY: 0,
+  zoomObjetivo: 1,
+
+
+direccionX:0,  
+desplazaminetoX:0,
+desplazaminetoY:0,
+desplazaminetoMax:5,
+  
+  suavizado: .15,          
+  limiteXmin: -10*32,
+  limiteXmax: 40 * 32,
+  limiteYmin: 0,
+  limiteYmax: 40 * 32,
+  
+sacudidaTiempo: 0,
+sacudidaDuracion: 0,   
+sacudidaFuerza: 0
+};
+
+function asignarOjetivoCamara2D(x,y) {
+  camara2D.ObjetivoX = x
+  camara2D.ObjetivoY = y
+}
+
+function camaraZoom(n) {
+    camara2D.zoomObjetivo = n
+}
+
+function cycloCamara2D() {
+
+  camara2D.prevX = camara2D.x
+  camara2D.prevY = camara2D.y
+
+  if(jugador.direccionX!=0) {
+    camara2D.direccionX = jugador.direccionX
+  }
+  
+    
+    let objetivoX = lerp(camara2D.x, camara2D.ObjetivoX, camara2D.suavizado);
+    let objetivoY = lerp(camara2D.y, camara2D.ObjetivoY, camara2D.suavizado);
+
+  const despX = camara2D.desplazaminetoMax * camara2D.direccionX
+  
+camara2D.desplazaminetoX += limitMinMax(despX - camara2D.desplazaminetoX, -.5, .5);
+
+  objetivoX = (objetivoX + camara2D.desplazaminetoX)
+
+    
+    
+    camara2D.zoom = lerp(camara2D.zoom, camara2D.zoomObjetivo, .06);
+
+  const umbralZoom = 0.01;
+  
+if (Math.abs(camara2D.zoom - camara2D.zoomObjetivo) <= umbralZoom) {
+  camara2D.zoom = camara2D.zoomObjetivo;
+}
+  camara2D.x = limitMinMax(objetivoX, camara2D.limiteXmin, camara2D.limiteXmax) | 0;
+    camara2D.y = limitMinMax(objetivoY, camara2D.limiteYmin, camara2D.limiteYmax) | 0;
+
+  let shakeX = 0, shakeY = 0;
+
+  if (camara2D.sacudidaTiempo > 0) {
+    camara2D.sacudidaTiempo -= DT_FIJO;
+
+    
+   
+    const factor = Math.max(0, camara2D.sacudidaTiempo / camara2D.sacudidaDuracion);
+    const fuerza = camara2D.sacudidaFuerza * factor;
+
+    shakeX = (Math.random() - 0.5) * 2 * fuerza; 
+    shakeY = (Math.random() - 0.5) * 2 * fuerza;
+    
+    shakeX = rMinMax(-fuerza,fuerza);
+    shakeY = rMinMax(-fuerza,fuerza);
+ 
+
+  }
+  
+  
+ camara2D.x += shakeX;
+  camara2D.y += shakeY;
+
+
+  
+    
+    
+}
+
+function cycloCamara2DL() {
+
+
+ 
+
+  
+  if(jugador.y >= 10*32) {
+    camara2D.limiteYmin = 10*32
+    camara2D.limiteYmax = 20*32
+  } else {
+    camara2D.limiteYmax = 10*32
+    camara2D.limiteYmin = 0
+  }
+
+  
+  camara2D.prevX = camara2D.x
+  camara2D.prevY = camara2D.y
+  
+   
+  if(jugador.direccionX!=0) {
+    camara2D.direccionX = jugador.direccionX
+  }
+    
+
+  
+  
+  const targetX = (canvas.width  / 2) - camara2D.ObjetivoX * camara2D.zoom;
+  const targetY = (canvas.height / 2) - camara2D.ObjetivoY * camara2D.zoom;
+
+  
+let CamX = lerp(camara2D.x, targetX, camara2D.suavizado);
+  let CamY = lerp(camara2D.y, targetY, camara2D.suavizado);
+
+  const despX = camara2D.desplazaminetoMax * camara2D.direccionX
+  
+camara2D.desplazaminetoX += limitMinMax(despX - camara2D.desplazaminetoX, -.5, .5);
+
+  CamX = (CamX - camara2D.desplazaminetoX)
+
+  
+  
+  const mundoAnchoPx = (camara2D.limiteXmax - camara2D.limiteXmin) * camara2D.zoom;
+  const mundoAltoPx  = (camara2D.limiteYmax - camara2D.limiteYmin) * camara2D.zoom;
+  
+  let minX, maxX, minY, maxY;
+
+  if (mundoAnchoPx <= canvas.width) {
+    const centro = (canvas.width - mundoAnchoPx) / 2 - camara2D.limiteXmin * camara2D.zoom;
+    minX = maxX = centro;
+  } else {
+    maxX = -camara2D.limiteXmin * camara2D.zoom;
+    minX = canvas.width - camara2D.limiteXmax * camara2D.zoom;
+  }
+
+  if (mundoAltoPx <= canvas.height) {
+    const centro = (canvas.height - mundoAltoPx) / 2 - camara2D.limiteYmin * camara2D.zoom;
+    minY = maxY = centro;
+  } else {
+    maxY = -camara2D.limiteYmin * camara2D.zoom;
+    minY = canvas.height - camara2D.limiteYmax * camara2D.zoom;
+  }
+
+  
+  camara2D.x = limitMinMax(CamX, minX, maxX);
+  camara2D.y = limitMinMax(CamY, minY, maxY);
+
+
+
+  
+  
+  let shakeX = 0, shakeY = 0;
+
+  if (camara2D.sacudidaTiempo > 0) {
+    camara2D.sacudidaTiempo -= DT_FIJO;
+
+    
+   
+    const factor = Math.max(0, camara2D.sacudidaTiempo / camara2D.sacudidaDuracion);
+    const fuerza = camara2D.sacudidaFuerza * factor;
+
+    shakeX = (Math.random() - 0.5) * 2 * fuerza; 
+    shakeY = (Math.random() - 0.5) * 2 * fuerza;
+    
+    shakeX = rMinMax(-fuerza,fuerza);
+    shakeY = rMinMax(-fuerza,fuerza);
+ 
+
+  }
+
+camara2D.zoom = lerp(camara2D.zoom, camara2D.zoomObjetivo, .02);
+    
+  
+  
+ camara2D.x += shakeX;
+  camara2D.y += shakeY;
+
+  camara2D.x = camara2D.x|0;
+  camara2D.y = camara2D.y|0;
+}
+
+function renderCamara2D(alfa) {
+
+renderX = lerp(camara2D.prevX, camara2D.x,alfa)
+renderY = lerp(camara2D.prevY, camara2D.y,alfa)
+
+renderX = camara2D.x
+renderY = camara2D.y
+  
+  
+
+
+
+
+    
+
+    
+
+
+     
+
+let z = camara2D.zoom;
+
+              contexto2D.setTransform(z, 0, 0, z, 
+                                      ((canvas.width / 2) - (renderX * z))|0, 
+                                     ((canvas.height / 2) - (renderY * z)))|0;
+     
+  
+  
+ 
+
+
+return
+  
+  contexto2D.resetTransform()
+
+  
+
+  contexto2D.translate(renderX, renderY);
+ contexto2D.scale(camara2D.zoom, camara2D.zoom);
+
+  
+  contexto2D.translate(camara2D.limiteXmax/2, camara2D.limiteYmax/2);
+contexto2D.rotate(rotMundi)
+   contexto2D.translate(-camara2D.limiteXmax/2, -camara2D.limiteYmax/2);
+
+
+}
+
+
+
+function sacudirCamara2D(fuerza, duracion) {
+  
+  if (fuerza * duracion > camara2D.sacudidaFuerza * camara2D.sacudidaTiempo) {
+    camara2D.sacudidaFuerza   = fuerza;
+    camara2D.sacudidaDuracion = duracion;
+    camara2D.sacudidaTiempo   = duracion;
+  }
+}
+
+
+</script>
+</body>
+</html>

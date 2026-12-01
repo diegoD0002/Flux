@@ -5015,11 +5015,9 @@ if(nivelNumero> 8)  cambiarEscena('final')
   else cambiarEscena('nivel')
 }
 
-function estoyEnMovil() {
-  const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-  const isSmallScreen = window.innerWidth <= 768;
-  return hasCoarsePointer && isSmallScreen;
-}
+  const esCelular = /Android|iPhone|iPad|iPod|Opera Mini|IEMobile|Mobile/i.test(navigator.userAgent);
+  
+
   
 crearEscena('nivel',{
   nivel: null,
@@ -5060,7 +5058,7 @@ TILE_MAP.dataMap = [
       resetObjetos()
 
   
-     if(estoyEnMovil()) {
+     if(esCelular) {
        
      
       
